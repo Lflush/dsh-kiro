@@ -37,6 +37,10 @@ export interface KiroCatalogModel {
     name?: string;
     /** Optional selector detail. */
     description?: string;
+    /** Credit burn multiplier advertised by `ListAvailableModels` (e.g. `1`, `2`, `0.25`). */
+    rateMultiplier?: number;
+    /** Unit accompanying {@link rateMultiplier}, typically `"Credit"`. */
+    rateUnit?: string;
     /** Known combined request/response context capacity. */
     contextWindow?: number;
     /** Known provider output limit. */
@@ -130,6 +134,8 @@ export interface KiroAdapterOptions {
      * one upstream.
      */
     resolveAttachments?: () => AttachmentStore | undefined;
+    /** Record Kiro `meteringEvent` credits consumed by one model call in a session. */
+    recordCredits?: (sessionId: string, credits: number) => void;
 }
 /** The attachment-store surface this adapter uses: one call, by reference. */
 export interface AttachmentStore {
@@ -142,6 +148,12 @@ export interface AttachmentStore {
 export declare function kiroRequestEndpoint(token: KiroToken, region: string): string;
 /** Add the token discriminator required by API-key and external-IdP auth. */
 export declare function kiroTokenTypeHeaders(token: KiroToken): Record<string, string>;
+/**
+ * Format a model's advertised credit multiplier for compact UI display.
+ * @param model - catalog entry carrying optional `rateMultiplier`.
+ * @returns compact label such as `"2x"` or `"0.25x"`, or `undefined` when absent.
+ */
+export declare function rateMultiplierLabel(model: Pick<KiroCatalogModel, 'rateMultiplier'>): string | undefined;
 /**
  * Recognize a Kiro HTTP 400 body that reports a context-window overflow rather
  * than an ordinary validation failure. Deliberately narrow: only Kiro's own

@@ -30,6 +30,7 @@ import {
 import type { DeviceLoginPoll, ManagedCredentials, RefreshTokenOrigin } from './login.ts'
 import { getJson, postJson } from './transport.ts'
 import type { KiroUsageService } from './usage.ts'
+import type { KiroCreditLedger } from './credits.ts'
 
 /** Everything the Kiro Web API needs from the running plugin. */
 export interface WebDependencies {
@@ -38,6 +39,7 @@ export interface WebDependencies {
   discovery: KiroModelDiscovery
   modelSettings: FileModelSettingsStore
   usage: KiroUsageService
+  credits?: KiroCreditLedger
   resolveToken: (connection: KiroConnectionOptions, signal: AbortSignal) => Promise<KiroToken>
 }
 
@@ -236,6 +238,8 @@ async function modelPayload(
       id: model.id,
       name: model.name ?? model.id,
       description: model.description,
+      ...model.rateMultiplier === undefined ? {} : { rateMultiplier: model.rateMultiplier },
+      ...model.rateUnit === undefined ? {} : { rateUnit: model.rateUnit },
       // Report the capacity the adapter will actually declare, so the page
       // shows the budget requests are held to rather than the raw catalog value.
       contextWindow: model.contextWindow === undefined
@@ -676,6 +680,26 @@ export function registerWebApi(ctx: Context, dependencies: WebDependencies): voi
                 request.method === 'POST',
               )
               sendJson(response, 200, { ok: true, value: usage })
+              return
+            }
+            if (path === 'turn-credits' && request.method === 'GET') {
+              const sessionId = optionalText(url.searchParams.get('sessionId'))
+              if (sessionId === undefined) {
+                sendJson(response, 400, { ok: false, error: 'sessionId is required' })
+                return
+              }
+              const fromParam = optionalText(url.searchParams.get('from'))
+              const toParam = optionalText(url.searchParams.get('to'))
+              const from = fromParam === undefined ? 0 : Number(fromParam)
+              const to = toParam === undefined ? Number.POSITIVE_INFINITY : Number(toParam)
+              if (!Number.isFinite(from) || (toParam !== undefined && !Number.isFinite(to))) {
+                sendJson(response, 400, { ok: false, error: 'from and to must be finite timestamps' })
+                return
+              }
+              const summary = dependencies.credits === undefined
+                ? { credits: 0, calls: 0 }
+                : await dependencies.credits.sum(sessionId, from, to)
+              sendJson(response, 200, { ok: true, value: summary })
               return
             }
             if (['GET', 'POST'].includes(request.method ?? '')) {

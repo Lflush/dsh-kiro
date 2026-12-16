@@ -25,6 +25,7 @@ import type {
   WireContextUsageEvent,
   WireFrame,
   WireMetadataEvent,
+  WireMeteringEvent,
   WireReasoningContentEvent,
   WireStopDetails,
   WireTokenUsage,
@@ -420,6 +421,7 @@ export function finishReasonOf(
 export async function* translate(
   frames: AsyncIterable<WireFrame>,
   contextWindow?: number,
+  onMetering?: (credits: number) => void,
 ): AsyncGenerator<StreamChunk> {
   const router = new TextRouter()
   const guard = new LegacyMarkerGuard()
@@ -547,8 +549,24 @@ export async function* translate(
         }
         break
       }
+      case 'meteringEvent': {
+        const event = parsePayload<WireMeteringEvent>(frame)
+        const unit = typeof event.unit === 'string' ? event.unit.trim().toLowerCase() : undefined
+        if ((unit === undefined || unit === '' || unit === 'credit' || unit === 'credits')
+          && typeof event.usage === 'number'
+          && Number.isFinite(event.usage)
+          && event.usage >= 0
+          && onMetering !== undefined) {
+          try {
+            onMetering(event.usage)
+          } catch {
+            // Credit telemetry is observational and must never interrupt model output.
+          }
+        }
+        break
+      }
       default:
-        // meteringEvent, followupPrompt, and future events carry no additional
+        // followupPrompt and future events carry no additional
         // harness vocabulary; the protocol grows by adding cases here, never by
         // surfacing unknown frames as content.
         break

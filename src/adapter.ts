@@ -135,6 +135,10 @@ export interface KiroCatalogModel {
   name?: string
   /** Optional selector detail. */
   description?: string
+  /** Credit burn multiplier advertised by `ListAvailableModels` (e.g. `1`, `2`, `0.25`). */
+  rateMultiplier?: number
+  /** Unit accompanying {@link rateMultiplier}, typically `"Credit"`. */
+  rateUnit?: string
   /** Known combined request/response context capacity. */
   contextWindow?: number
   /** Known provider output limit. */
@@ -230,6 +234,8 @@ export interface KiroAdapterOptions {
    * one upstream.
    */
   resolveAttachments?: () => AttachmentStore | undefined
+  /** Record Kiro `meteringEvent` credits consumed by one model call in a session. */
+  recordCredits?: (sessionId: string, credits: number) => void
 }
 
 /** The attachment-store surface this adapter uses: one call, by reference. */
@@ -340,13 +346,34 @@ async function prepareImages(
   return prepared
 }
 
+/**
+ * Format a model's advertised credit multiplier for compact UI display.
+ * @param model - catalog entry carrying optional `rateMultiplier`.
+ * @returns compact label such as `"2x"` or `"0.25x"`, or `undefined` when absent.
+ */
+export function rateMultiplierLabel(
+  model: Pick<KiroCatalogModel, 'rateMultiplier'>,
+): string | undefined {
+  const value = model.rateMultiplier
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return undefined
+  return `${String(Number(value.toFixed(2)))}x`
+}
+
 /** Describe one catalog entry for selector consumers. */
-function modelInfo(provider: string, model: KiroCatalogModel): LlmModelInfo {
+function modelInfo(provider: string, model: KiroCatalogModel, includeBadge = false): LlmModelInfo {
+  const rate = rateMultiplierLabel(model)
+  const rateSummary = rate === undefined ? undefined : `${rate} ${model.rateUnit ?? 'Credit'} rate`
+  const description = rateSummary === undefined
+    ? model.description
+    : model.description === undefined
+      ? rateSummary
+      : `${rateSummary} · ${model.description}`
   return {
     provider,
     id: model.id,
     name: model.name ?? model.id,
-    ...model.description === undefined ? {} : { description: model.description },
+    ...description === undefined ? {} : { description },
+    ...includeBadge && rate !== undefined ? { badge: { text: rate, tone: 'neutral' as const } } : {},
     inputModalities: model.inputModalities ?? ['text'],
   }
 }
@@ -476,7 +503,7 @@ export class KiroAdapter extends LlmAdapter {
     const models = this.config.selectModels === undefined
       ? discovered
       : await this.config.selectModels(discovered)
-    return models.map(model => modelInfo(provider, model))
+    return models.map(model => modelInfo(provider, model, true))
   }
 
   override resolveModel(
@@ -651,9 +678,16 @@ export class KiroAdapter extends LlmAdapter {
 
     // The context capacity the percentage is a fraction of: the live catalog's
     // exact value when discovery supplied one, else the configured default.
+    const sessionId = options.sessionId
+    const recordCredits = sessionId !== undefined
+      && sessionId.length > 0
+      && this.config.recordCredits !== undefined
+      ? (credits: number) => { this.config.recordCredits?.(sessionId, credits) }
+      : undefined
     yield* translate(
       decodeFrames(response.body, onActivity),
       contextCapacity(selected?.contextWindow ?? connection.defaultContextWindow, connection),
+      recordCredits,
     )
   }
 }

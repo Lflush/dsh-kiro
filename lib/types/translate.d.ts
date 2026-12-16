@@ -115,5 +115,5 @@ export declare function finishReasonOf(reason: string | undefined, details: Wire
  *   when supplied by Kiro, then one `finish`.
  * @throws `LlmError` for an in-band service exception frame or a malformed payload.
  */
-export declare function translate(frames: AsyncIterable<WireFrame>, contextWindow?: number): AsyncGenerator<StreamChunk>;
+export declare function translate(frames: AsyncIterable<WireFrame>, contextWindow?: number, onMetering?: (credits: number) => void): AsyncGenerator<StreamChunk>;
 export {};

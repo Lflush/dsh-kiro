@@ -255,4 +255,20 @@ describe('translate', () => {
     const chunks = await run(join(event('followupPromptEvent', '{"followupPrompt":{}}'), textFrame('text')))
     expect(textOf(chunks)).toBe('text')
   })
+
+  it('forwards credit meteringEvent usage to the metering callback without failing on observer errors', async () => {
+    const metered: number[] = []
+    const buffer = join(
+      textFrame('answer'),
+      event('meteringEvent', '{"unit":"credit","unitPlural":"credits","usage":0.42}'),
+      event('meteringEvent', '{"unit":"tokens","usage":99}'),
+      event('meteringEvent', '{"usage":0.08}'),
+    )
+    const chunks = await collect(translate(decodeFrames(chunked(buffer, 4096)), undefined, (credits) => {
+      metered.push(credits)
+      if (metered.length === 2) throw new Error('observer boom')
+    }))
+    expect(textOf(chunks)).toBe('answer')
+    expect(metered).toEqual([0.42, 0.08])
+  })
 })

@@ -28,6 +28,8 @@ interface WireModel {
   modelId?: unknown
   modelName?: unknown
   description?: unknown
+  rateMultiplier?: unknown
+  rateUnit?: unknown
   supportedInputTypes?: unknown
   tokenLimits?: unknown
   additionalModelRequestFieldsSchema?: unknown
@@ -86,6 +88,16 @@ function record(value: unknown): Record<string, unknown> | undefined {
 
 function positiveInteger(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined
+}
+
+function nonNegativeNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+}
+
+function nonEmptyText(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : undefined
 }
 
 function tokenTypeHeaders(authMethod: KiroAuthMethod): Record<string, string> {
@@ -268,6 +280,8 @@ function parseModelPage(body: unknown): KiroCatalogModel[] {
     const limits = record(model.tokenLimits) as WireTokenLimits | undefined
     const contextWindow = positiveInteger(limits?.maxInputTokens)
     const maxTokens = positiveInteger(limits?.maxOutputTokens)
+    const rateMultiplier = nonNegativeNumber(model.rateMultiplier)
+    const rateUnit = nonEmptyText(model.rateUnit)
     const inputModalities = parseInputModalities(model.supportedInputTypes)
     const effort = parseEffortSchema(model.additionalModelRequestFieldsSchema)
     const maxTokensBounds = parseMaxTokensBounds(model.additionalModelRequestFieldsSchema)
@@ -279,6 +293,8 @@ function parseModelPage(body: unknown): KiroCatalogModel[] {
       ...typeof model.description === 'string' && model.description.length > 0
         ? { description: model.description }
         : {},
+      ...rateMultiplier === undefined ? {} : { rateMultiplier },
+      ...rateUnit === undefined ? {} : { rateUnit },
       ...contextWindow === undefined ? {} : { contextWindow },
       ...maxTokens === undefined ? {} : { maxTokens },
       ...inputModalities === undefined ? {} : { inputModalities },

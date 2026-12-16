@@ -27,6 +27,7 @@ import {
   DEFAULT_CONTEXT_WINDOW,
   DEFAULT_STREAM_IDLE_TIMEOUT_MS,
   KiroAdapter,
+  rateMultiplierLabel,
 } from './adapter.ts'
 import type { AttachmentStore, KiroCatalogModel, KiroConnectionOptions } from './adapter.ts'
 import { kiroCredentialDirectory, resolveTokenFromDirectories } from './auth.ts'
@@ -36,8 +37,9 @@ import {
   kiroUserAgent,
   refreshKiroClientVersion,
 } from './client-id.ts'
+import { KiroCreditLedger } from './credits.ts'
 import { discoverKiroProfileArn, KiroModelDiscovery } from './discovery.ts'
-import { credentialDirectory } from './paths.ts'
+import { credentialDirectory, creditDirectory } from './paths.ts'
 import { FileModelSettingsStore } from './model-settings.ts'
 import { assertKiroProfileArn } from './profile.ts'
 import { assertKiroRegion } from './region.ts'
@@ -51,8 +53,11 @@ export {
   DEFAULT_STREAM_IDLE_TIMEOUT_MS,
   KiroAdapter,
   httpErrorCode,
+  rateMultiplierLabel,
 } from './adapter.ts'
 export type { KiroAdapterOptions, KiroCatalogModel, KiroConnectionOptions } from './adapter.ts'
+export { KiroCreditLedger } from './credits.ts'
+export type { CreditSummary } from './credits.ts'
 export {
   clearTokenCache,
   DEFAULT_REGION,
@@ -240,6 +245,8 @@ const catalogModel: z<KiroCatalogModel> = z.object({
   id: z.string().required(),
   name: z.string(),
   description: z.string(),
+  rateMultiplier: z.number().min(0),
+  rateUnit: z.string(),
   contextWindow: z.number().step(1).min(1),
   maxTokens: z.number().step(1).min(1),
   thinking: z.boolean(),
@@ -294,6 +301,11 @@ function resolveModels(models: readonly KiroCatalogModel[] | undefined): KiroCat
     if (model.name !== undefined && model.name.length === 0) {
       throw new Error(`llm-kiro: catalog model "${model.id}" has an empty name`)
     }
+    if (model.rateMultiplier !== undefined
+      && (!Number.isFinite(model.rateMultiplier) || model.rateMultiplier < 0)) {
+      throw new Error(`llm-kiro: catalog model "${model.id}" rateMultiplier must be a non-negative finite number`)
+    }
+    const rateUnit = model.rateUnit?.trim()
     if (model.contextWindow !== undefined
       && (!Number.isInteger(model.contextWindow) || model.contextWindow <= 0)) {
       throw new Error(`llm-kiro: catalog model "${model.id}" contextWindow must be a positive integer`)
@@ -344,6 +356,8 @@ function resolveModels(models: readonly KiroCatalogModel[] | undefined): KiroCat
       id: model.id,
       ...model.name === undefined ? {} : { name: model.name },
       ...model.description === undefined ? {} : { description: model.description },
+      ...model.rateMultiplier === undefined ? {} : { rateMultiplier: model.rateMultiplier },
+      ...rateUnit === undefined || rateUnit.length === 0 ? {} : { rateUnit },
       ...model.contextWindow === undefined ? {} : { contextWindow: model.contextWindow },
       ...model.maxTokens === undefined ? {} : { maxTokens: model.maxTokens },
       ...model.thinking === undefined ? {} : { thinking: model.thinking },
@@ -472,6 +486,7 @@ export function apply(ctx: Context, config: Config): void {
   const discovery = new KiroModelDiscovery({ resolveToken: tokenResolver })
   const modelSettings = new FileModelSettingsStore()
   const usage = new KiroUsageService({ resolveToken: tokenResolver })
+  const credits = new KiroCreditLedger(creditDirectory())
   const adapter = new KiroAdapter({
     options,
     resolveToken: tokenResolver,
@@ -496,6 +511,11 @@ export function apply(ctx: Context, config: Config): void {
     resolveAttachments: () => {
       const store = ctx.get('attachments') as AttachmentStore | undefined
       return typeof store?.readImageRequest === 'function' ? store : undefined
+    },
+    recordCredits: (sessionId, used) => {
+      void credits.record(sessionId, used).catch((error: unknown) => {
+        ctx.logger.debug(`dsh-kiro: failed to record session credits: ${String(error)}`)
+      })
     },
   })
   ctx.llm.registerConfigurableProviders([
@@ -522,6 +542,7 @@ export function apply(ctx: Context, config: Config): void {
     discovery,
     modelSettings,
     usage,
+    credits,
     resolveToken: tokenResolver,
   })
 }

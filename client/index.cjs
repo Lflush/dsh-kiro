@@ -10,6 +10,8 @@ window.__ModuleLoader__.load({
     const API = '/kiro/api'
     const NS = 'dsh-kiro'
     const STYLE_ID = 'dsh-kiro-settings-style'
+    const TURN_CREDITS_KEY = 'dsh-kiro.showTurnCredits'
+    const TURN_CREDITS_EVENT = 'dsh-kiro:turn-credits-preference'
     const KIRO_BODY_PATH = 'M398.554 818.914C316.315 1001.03 491.477 1046.74 620.672 940.156C658.687 1059.66 801.052 970.473 852.234 877.795C964.787 673.567 919.318 465.357 907.64 422.374C827.637 129.443 427.623 128.946 358.8 423.865C342.651 475.544 342.402 534.18 333.458 595.051C328.986 625.86 325.507 645.488 313.83 677.785C306.873 696.424 297.68 712.819 282.773 740.645C259.915 783.881 269.604 867.113 387.87 823.883L399.051 818.914H398.554Z'
     const KIRO_LEFT_EYE_PATH = 'M636.123 549.353C603.328 549.353 598.359 510.097 598.359 486.742C598.359 465.623 602.086 448.977 609.293 438.293C615.504 428.852 624.697 424.131 636.123 424.131C647.555 424.131 657.492 428.852 664.447 438.541C672.398 449.474 676.623 466.12 676.623 486.742C676.623 525.998 661.471 549.353 636.375 549.353H636.123Z'
     const KIRO_RIGHT_EYE_PATH = 'M771.24 549.353C738.445 549.353 733.477 510.097 733.477 486.742C733.477 465.623 737.203 448.977 744.41 438.293C750.621 428.852 759.814 424.131 771.24 424.131C782.672 424.131 792.609 428.852 799.564 438.541C807.516 449.474 811.74 466.12 811.74 486.742C811.74 525.998 796.588 549.353 771.492 549.353H771.24Z'
@@ -110,6 +112,12 @@ window.__ModuleLoader__.load({
       default: 'default',
       context: 'Context',
       output: 'Max output',
+      rate: 'rate',
+      turnCredits: 'credits',
+      turnCreditsTitle: 'Kiro credits used in this turn ({calls} model calls)',
+      turnCreditsSingleTitle: 'Kiro credits used in this turn',
+      showTurnCredits: 'Show credits per turn',
+      showTurnCreditsHint: 'Display the Kiro credits each reply consumed next to the message action buttons.',
     }
     const zh = {
       title: 'Kiro',
@@ -207,6 +215,12 @@ window.__ModuleLoader__.load({
       default: '默认',
       context: '上下文',
       output: '最大输出',
+      rate: '倍率',
+      turnCredits: '额度',
+      turnCreditsTitle: '本轮消耗的 Kiro 额度（{calls} 次模型调用）',
+      turnCreditsSingleTitle: '本轮消耗的 Kiro 额度',
+      showTurnCredits: '显示每轮消耗额度',
+      showTurnCreditsHint: '在每条回复底部操作按钮旁显示本轮实际消耗的 Kiro Credits。',
     }
 
     function translator(ctx) {
@@ -380,7 +394,9 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
 .dshk-context-input{width:112px}
 .dshk-context-hint{flex:1;min-width:190px;color:#94a3b8;font-size:11px;line-height:1.5}
 .dshk-model-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.dshk-link-btn{padding:0;border:0;background:transparent;color:#6d28d9;font:inherit;font-size:11px;cursor:pointer}.dshk-link-btn:hover{text-decoration:underline}.dshk-link-btn:disabled{cursor:not-allowed;opacity:.5}.dshk-selected-count{color:#94a3b8;font-size:11px}
-.dshk-list{display:grid;gap:5px}.dshk-model{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border:1px solid #eef0f3;border-radius:9px;background:#fcfcfd;cursor:pointer}.dshk-model:hover{border-color:#c4b5fd;background:#faf8ff}.dshk-model-off{opacity:.68}.dshk-check{width:15px;height:15px;margin:2px 0 0;accent-color:#7c3aed;flex:none}.dshk-model-text{display:grid;min-width:0;gap:2px}.dshk-model-name{font-size:13px;font-weight:650}.dshk-model-sub{overflow:hidden;color:#6b7280;font-size:10.5px;line-height:15px;text-overflow:ellipsis;white-space:nowrap}
+.dshk-list{display:grid;gap:5px}.dshk-model{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border:1px solid #eef0f3;border-radius:9px;background:#fcfcfd;cursor:pointer}.dshk-model:hover{border-color:#c4b5fd;background:#faf8ff}.dshk-model-off{opacity:.68}.dshk-check{width:15px;height:15px;margin:2px 0 0;accent-color:#7c3aed;flex:none}.dshk-model-text{display:grid;min-width:0;gap:2px}.dshk-model-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.dshk-model-name{font-size:13px;font-weight:650}.dshk-rate{display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;background:#ede9fe;color:#6d28d9;font-size:10.5px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.4}.dshk-model-sub{overflow:hidden;color:#6b7280;font-size:10.5px;line-height:15px;text-overflow:ellipsis;white-space:nowrap}
+.dshk-pref{display:flex;align-items:flex-start;gap:9px;margin-top:11px;padding-top:11px;border-top:1px solid #eef0f3;cursor:pointer}.dshk-pref-text{display:grid;gap:2px}.dshk-pref-title{font-size:12.5px;font-weight:650}.dshk-pref-hint{color:#94a3b8;font-size:11px;line-height:1.45}
+.dshk-turn-credits{display:inline-flex;align-items:center;gap:4px;margin-left:3px;padding:1px 6px;border-radius:6px;color:var(--dsh-text-tertiary,#94a3b8);font-size:11px;font-variant-numeric:tabular-nums;line-height:1.5;white-space:nowrap;user-select:none}
 .dshk-error{margin-top:10px;padding:9px 11px;border-radius:9px;background:#fef2f2;color:#b91c1c;font-size:12px;white-space:pre-wrap}
 .dshk-notice{margin-top:10px;padding:9px 11px;border-radius:9px;background:#f0fdf4;color:#15803d;font-size:12px}
 .dshk-empty{padding:18px;text-align:center;color:#9ca3af;font-size:13px}
@@ -393,7 +409,7 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
 .dshk-account-actions{display:flex;flex:none;gap:6px}
 .dshk-danger{color:#b91c1c}
 @media(max-width:620px){.dshk-grid{grid-template-columns:1fr}.dshk-field-wide{grid-column:auto}.dshk-auth-url-row{align-items:stretch;flex-direction:column}.dshk-head{align-items:flex-start;flex-direction:column}.dshk-usage-top{align-items:flex-start;flex-direction:column;gap:2px}.dshk-usage-metric{text-align:left}.dshk-model-sub{white-space:normal}.dshk-account{align-items:flex-start;flex-direction:column}.dshk-account-actions{flex-wrap:wrap}}
-@media(prefers-color-scheme:dark){.dshk-notice{background:#0f2a1a;color:#86efac}.dshk-wrap{color:#f3f4f6}.dshk-card,.dshk-modal{border-color:#303642;background:#171a21}.dshk-modal-head{border-color:#303642}.dshk-status,.dshk-model{background:#1d2129;border-color:#303642;color:#d1d5db}.dshk-model:hover{border-color:#8b5cf6;background:#282333}.dshk-btn,.dshk-input,.dshk-method{border-color:#434b59;background:#20242d;color:#f3f4f6}.dshk-method:hover{border-color:#8b5cf6;background:#282333}.dshk-method-icon{background:#332a52;color:#c4b5fd}.dshk-close:hover{background:#272c35}.dshk-form,.dshk-usage{border-color:#303642}.dshk-context{border-color:#303642}.dshk-context-label{color:#d1d5db}.dshk-field{color:#d1d5db}.dshk-code{border-color:#4338ca;background:#272447;color:#c7d2fe}.dshk-bar{background:#303642}.dshk-plan{background:#332a52;color:#c4b5fd}.dshk-link-btn{color:#c4b5fd}.dshk-quota{border-color:#434b59;background:#20242d;color:#d1d5db}.dshk-quota:hover{background:#282333}.dshk-account{background:#1d2129;border-color:#303642}.dshk-account-active{border-color:#8b5cf6;background:#282333}.dshk-account-sub{color:#9ca3af}.dshk-danger{color:#fca5a5}}
+@media(prefers-color-scheme:dark){.dshk-notice{background:#0f2a1a;color:#86efac}.dshk-wrap{color:#f3f4f6}.dshk-card,.dshk-modal{border-color:#303642;background:#171a21}.dshk-modal-head{border-color:#303642}.dshk-status,.dshk-model{background:#1d2129;border-color:#303642;color:#d1d5db}.dshk-model:hover{border-color:#8b5cf6;background:#282333}.dshk-rate{background:#332a52;color:#c4b5fd}.dshk-pref{border-color:#303642}.dshk-btn,.dshk-input,.dshk-method{border-color:#434b59;background:#20242d;color:#f3f4f6}.dshk-method:hover{border-color:#8b5cf6;background:#282333}.dshk-method-icon{background:#332a52;color:#c4b5fd}.dshk-close:hover{background:#272c35}.dshk-form,.dshk-usage{border-color:#303642}.dshk-context{border-color:#303642}.dshk-context-label{color:#d1d5db}.dshk-field{color:#d1d5db}.dshk-code{border-color:#4338ca;background:#272447;color:#c7d2fe}.dshk-bar{background:#303642}.dshk-plan{background:#332a52;color:#c4b5fd}.dshk-link-btn{color:#c4b5fd}.dshk-quota{border-color:#434b59;background:#20242d;color:#d1d5db}.dshk-quota:hover{background:#282333}.dshk-account{background:#1d2129;border-color:#303642}.dshk-account-active{border-color:#8b5cf6;background:#282333}.dshk-account-sub{color:#9ca3af}.dshk-danger{color:#fca5a5}}
 `
       document.head.appendChild(style)
     }
@@ -414,6 +430,117 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
       const date = new Date(value)
       if (!Number.isFinite(date.getTime())) return ''
       return date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+    }
+
+    function readShowTurnCredits() {
+      try {
+        return window.localStorage.getItem(TURN_CREDITS_KEY) !== 'false'
+      } catch {
+        return true
+      }
+    }
+
+    function writeShowTurnCredits(enabled) {
+      try {
+        window.localStorage.setItem(TURN_CREDITS_KEY, enabled ? 'true' : 'false')
+        window.dispatchEvent(new Event(TURN_CREDITS_EVENT))
+      } catch {
+        // Restricted storage environments keep the in-page state for the tab lifetime.
+      }
+    }
+
+    function formatTurnCredits(value) {
+      if (!Number.isFinite(value) || value <= 0) return '0'
+      if (value < 0.01) {
+        return new Intl.NumberFormat(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 4 }).format(value)
+      }
+      return new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
+    }
+
+    function turnSpanFor(snapshot, messageId) {
+      if (!snapshot || !messageId) return ''
+      const turns = snapshot.timeline?.turns
+      const turnOrder = snapshot.timeline?.turnOrder
+      const locations = snapshot.locations
+      const nodes = snapshot.nodes
+      if (!turns || !Array.isArray(turnOrder) || typeof locations?.getTurn !== 'function' || typeof nodes?.get !== 'function') {
+        return ''
+      }
+      for (let index = turnOrder.length - 1; index >= 0; index -= 1) {
+        const turn = turnOrder[index]
+        const keys = locations.getTurn(turn)
+        if (!Array.isArray(keys)) continue
+        for (let keyIndex = keys.length - 1; keyIndex >= 0; keyIndex -= 1) {
+          const node = nodes.get(keys[keyIndex])
+          if (node?.kind !== 'turn-tail') continue
+          if (node.data?.closing?.finalNode?.messageId !== messageId) continue
+          const location = turns.get(turn)
+          const from = location?.start?.time
+          const to = location?.end?.time
+          if (!Number.isFinite(from) || !Number.isFinite(to)) return ''
+          return `${String(turn)}\u0000${String(from)}\u0000${String(to)}`
+        }
+      }
+      return ''
+    }
+
+    function KiroTurnCredits({ ctx, sessionId, messageId, useChat }) {
+      const t = useMemo(() => translator(ctx), [ctx])
+      const [enabled, setEnabled] = useState(() => readShowTurnCredits())
+      const [summary, setSummary] = useState(undefined)
+      const span = typeof useChat === 'function'
+        ? useChat((snapshot) => turnSpanFor(snapshot, messageId))
+        : ''
+
+      useEffect(() => {
+        const sync = () => setEnabled(readShowTurnCredits())
+        window.addEventListener(TURN_CREDITS_EVENT, sync)
+        window.addEventListener('storage', sync)
+        return () => {
+          window.removeEventListener(TURN_CREDITS_EVENT, sync)
+          window.removeEventListener('storage', sync)
+        }
+      }, [])
+
+      useEffect(() => {
+        if (!enabled || !sessionId || !span) {
+          setSummary(undefined)
+          return undefined
+        }
+        const parts = span.split('\u0000')
+        const from = Number(parts[1])
+        const to = Number(parts[2])
+        if (!Number.isFinite(from) || !Number.isFinite(to)) return undefined
+        let active = true
+        const delay = Date.now() - to < 5000 ? 150 : 0
+        const timer = window.setTimeout(() => {
+          const query = new URLSearchParams({
+            sessionId: String(sessionId),
+            from: String(Math.max(0, from - 1000)),
+            to: String(to + 2000),
+          })
+          void api(`/turn-credits?${query.toString()}`).then((value) => {
+            if (active) setSummary(value)
+          }).catch(() => {
+            if (active) setSummary(undefined)
+          })
+        }, delay)
+        return () => {
+          active = false
+          window.clearTimeout(timer)
+        }
+      }, [enabled, sessionId, span])
+
+      if (!enabled || !summary || !Number.isFinite(summary.calls) || summary.calls <= 0 || !Number.isFinite(summary.credits)) {
+        return null
+      }
+      const title = summary.calls > 1
+        ? t('turnCreditsTitle').replace('{calls}', String(summary.calls))
+        : t('turnCreditsSingleTitle')
+      return React.createElement('span', {
+        className: 'dshk-turn-credits',
+        title,
+      }, `${formatTurnCredits(summary.credits)} ${t('turnCredits')}`)
     }
 
     function KiroLogo() {
@@ -560,6 +687,17 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
       // Set while the dialog is re-authenticating an existing account rather
       // than adding one; empty means the next login lands on a new account.
       const [targetAccountId, setTargetAccountId] = useState('')
+      const [showTurnCredits, setShowTurnCredits] = useState(() => readShowTurnCredits())
+
+      useEffect(() => {
+        const sync = () => setShowTurnCredits(readShowTurnCredits())
+        window.addEventListener(TURN_CREDITS_EVENT, sync)
+        window.addEventListener('storage', sync)
+        return () => {
+          window.removeEventListener(TURN_CREDITS_EVENT, sync)
+          window.removeEventListener('storage', sync)
+        }
+      }, [])
 
       const updateField = useCallback((name, value) => {
         setFields((current) => ({ ...current, [name]: value }))
@@ -1069,6 +1207,20 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
               React.createElement('div', { className: 'dshk-usage-foot' },
                 React.createElement('span', null, row.resetAt ? `${t('resets')} ${formatDate(row.resetAt)}` : ''),
                 React.createElement('span', null, `${t('updated')} ${formatDate(usage.fetchedAt)}`))))),
+          React.createElement('label', { className: 'dshk-pref' },
+            React.createElement('input', {
+              className: 'dshk-check',
+              type: 'checkbox',
+              checked: showTurnCredits,
+              onChange: (event) => {
+                const next = event.target.checked
+                setShowTurnCredits(next)
+                writeShowTurnCredits(next)
+              },
+            }),
+            React.createElement('span', { className: 'dshk-pref-text' },
+              React.createElement('span', { className: 'dshk-pref-title' }, t('showTurnCredits')),
+              React.createElement('span', { className: 'dshk-pref-hint' }, t('showTurnCreditsHint')))),
           notice && React.createElement('div', { className: 'dshk-notice', role: 'status' }, notice),
           usageError && React.createElement('div', { className: 'dshk-error' }, usageError),
           error && React.createElement('div', { className: 'dshk-error' }, error)),
@@ -1106,6 +1258,9 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
             : React.createElement('div', { className: 'dshk-list' }, models.map((model) => {
                 const context = formatTokens(model.contextWindow)
                 const output = formatTokens(model.maxTokens)
+                const rate = Number.isFinite(model.rateMultiplier) && model.rateMultiplier >= 0
+                  ? `${formatAmount(model.rateMultiplier)}x`
+                  : undefined
                 const metadata = [
                   model.id,
                   context && `${t('context')} ${context}`,
@@ -1120,7 +1275,12 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
                   onChange: (event) => toggleModel(model.id, event.target.checked),
                 }),
                 React.createElement('span', { className: 'dshk-model-text' },
-                  React.createElement('span', { className: 'dshk-model-name' }, model.name),
+                  React.createElement('span', { className: 'dshk-model-head' },
+                    React.createElement('span', { className: 'dshk-model-name' }, model.name),
+                    rate && React.createElement('span', {
+                      className: 'dshk-rate',
+                      title: `${model.rateUnit || 'Credit'} ${t('rate')}`,
+                    }, rate)),
                   React.createElement('span', { className: 'dshk-model-sub', title: metadata }, metadata)))
               }))),
         authOpen && React.createElement('div', {
@@ -1158,6 +1318,12 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
           order: 12,
           label: () => 'Kiro',
         }, () => React.createElement(KiroSettings, { ctx })))
+        ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({
+          name: 'conversation.chat.assistant-actions',
+          id: 'kiro-turn-credits',
+          order: 100,
+          locale: NS,
+        }, (props) => React.createElement(KiroTurnCredits, { ...props, ctx })))
         // The quota the account is actually spending belongs beside the control
         // that spends it, the way the Antigravity and Codex plugins show theirs.
         // The chip answers "what is left of the plan this session is spending",

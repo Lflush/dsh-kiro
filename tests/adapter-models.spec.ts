@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { KiroAdapter } from '../src/adapter.ts'
+import { KiroAdapter, rateMultiplierLabel } from '../src/adapter.ts'
 import type { KiroConnectionOptions } from '../src/adapter.ts'
 import { resolveAdapterOptions } from '../src/index.ts'
 
@@ -62,5 +62,34 @@ describe('Kiro model publication', () => {
     expect((await instance.resolveModel('kiro', 'thinking')).reasoning?.defaultEffort).toBe('medium')
     await expect(instance.listModels('kiro')).resolves.toEqual([expect.objectContaining({ id: 'thinking' })])
     await expect(instance.resolveModel('kiro', 'plain')).resolves.toMatchObject({ id: 'plain' })
+  })
+
+  it('publishes credit multiplier badges on listModels and omits badge on resolveModel', async () => {
+    expect(rateMultiplierLabel({ rateMultiplier: 2 })).toBe('2x')
+    expect(rateMultiplierLabel({ rateMultiplier: 1.25 })).toBe('1.25x')
+    expect(rateMultiplierLabel({ rateMultiplier: 0.064 })).toBe('0.06x')
+    expect(rateMultiplierLabel({})).toBeUndefined()
+
+    const instance = adapter(connection({
+      models: [{
+        id: 'claude-opus-5',
+        name: 'Claude Opus 5',
+        description: 'Frontier reasoning',
+        rateMultiplier: 2,
+        rateUnit: 'Credit',
+      }],
+    }))
+    const listed = await instance.listModels('kiro')
+    expect(listed).toEqual([{
+      provider: 'kiro',
+      id: 'claude-opus-5',
+      name: 'Claude Opus 5',
+      description: '2x Credit rate · Frontier reasoning',
+      badge: { text: '2x', tone: 'neutral' },
+      inputModalities: ['text'],
+    }])
+    const resolved = await instance.resolveModel('kiro', 'claude-opus-5')
+    expect(resolved.badge).toBeUndefined()
+    expect(resolved.description).toBe('2x Credit rate · Frontier reasoning')
   })
 })

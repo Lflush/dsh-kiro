@@ -138,8 +138,10 @@ describe('the shipped settings page and composer chip', () => {
   async function renderPage(
     payload: Record<string, unknown>,
     usage?: Record<string, unknown>,
-    only: 'settings' | 'quota' = 'settings',
+    only: 'settings' | 'quota' | 'turn-credits' = 'settings',
     selected: { provider: string; model: string } = { provider: 'kiro', model: 'claude-opus-5' },
+    turnCredits?: { credits: number; calls: number },
+    turnProps?: Record<string, unknown>,
   ): Promise<{
     tree: Element | null
     rerender: () => Element | null
@@ -190,7 +192,11 @@ describe('the shipped settings page and composer chip', () => {
         method: options?.method,
         body: options?.body === undefined ? undefined : JSON.parse(options.body),
       })
-      const value = path.startsWith('/usage') ? usage : payload
+      const value = path.startsWith('/usage')
+        ? usage
+        : path.startsWith('/turn-credits')
+          ? turnCredits
+          : payload
       if (value === undefined) {
         return { ok: false, status: 500, json: async () => ({ ok: false, error: 'no ' + path }) }
       }
@@ -209,6 +215,7 @@ describe('the shipped settings page and composer chip', () => {
 
     let renderSettings: ((props: unknown) => unknown) | undefined
     let renderQuota: ((props: unknown) => unknown) | undefined
+    let renderTurnCredits: ((props: unknown) => unknown) | undefined
     const directory = {
       getSnapshot: () => ({ status: 'ready', current: selected, routable: true }),
       subscribe: () => () => undefined,
@@ -219,7 +226,8 @@ describe('the shipped settings page and composer chip', () => {
         inject: (_name: string, use: () => void) => use(),
         register: (options: { name?: string }, render: (props: unknown) => unknown) => {
           if (options.name === 'conversation.input.right') renderQuota = render
-          else renderSettings = render
+          else if (options.name === 'conversation.chat.assistant-actions') renderTurnCredits = render
+          else if (options.name === 'settings.section') renderSettings = render
         },
       },
       modelDirectories: { directoryFor: () => ({ store: directory }) },
@@ -235,10 +243,15 @@ describe('the shipped settings page and composer chip', () => {
     })
     expect(renderSettings).toBeDefined()
     expect(renderQuota).toBeDefined()
+    expect(renderTurnCredits).toBeDefined()
 
     // One component per load: the hooks store belongs to the component that
     // first consumes it, so the settings page and the chip are never mixed.
-    const mounted = (only === 'quota' ? renderQuota!({ directory }) : renderSettings!({})) as Element
+    const mounted = (only === 'quota'
+      ? renderQuota!({ directory })
+      : only === 'turn-credits'
+        ? renderTurnCredits!(turnProps ?? {})
+        : renderSettings!({})) as Element
     const component = mounted.type as (props: unknown) => unknown
     const rerender = (): Element | null => hooks.render(component, mounted.props) as Element | null
     let tree = rerender()
@@ -450,5 +463,52 @@ describe('the shipped settings page and composer chip', () => {
     ;(apply!.props['onClick'] as () => void)()
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(calls.some(call => call.path === '/context')).toBe(false)
+  })
+
+  it('renders each model credit multiplier badge in settings and turn credits on assistant replies', async () => {
+    const base = statusPayload([], null)
+    base['models'] = {
+      source: 'live',
+      enabledModelIds: ['claude-opus-5'],
+      models: [{
+        id: 'claude-opus-5',
+        name: 'Claude Opus 5',
+        enabled: true,
+        rateMultiplier: 2,
+        rateUnit: 'Credit',
+        contextWindow: 1_000_000,
+      }],
+    }
+    const settingsView = await renderPage(base)
+    const rateBadges = findAll(settingsView.tree!).filter(element => hasClass(element, 'dshk-rate'))
+    expect(rateBadges.map(textOf)).toEqual(['2x'])
+    expect(textOf(settingsView.tree!)).toContain('Show credits per turn')
+
+    const snapshot = {
+      timeline: {
+        turnOrder: [1],
+        turns: new Map([[1, { start: { time: 10_000 }, end: { time: 15_000 } }]]),
+      },
+      locations: { getTurn: (turn: number) => (turn === 1 ? ['tail-1'] : []) },
+      nodes: {
+        get: (key: string) => (key === 'tail-1'
+          ? { kind: 'turn-tail', data: { closing: { finalNode: { messageId: 'msg-final' } } } }
+          : undefined),
+      },
+    }
+    const turnView = await renderPage(
+      statusPayload([], null),
+      undefined,
+      'turn-credits',
+      { provider: 'kiro', model: 'claude-opus-5' },
+      { credits: 1.25, calls: 2 },
+      {
+        sessionId: 'session-abc',
+        messageId: 'msg-final',
+        useChat: (selector: (s: unknown) => unknown) => selector(snapshot),
+      },
+    )
+    expect(textOf(turnView.tree as Element)).toBe('1.25 credits')
+    expect(turnView.calls.some(call => call.path.startsWith('/turn-credits?sessionId=session-abc'))).toBe(true)
   })
 })

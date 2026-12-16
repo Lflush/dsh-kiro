@@ -362,4 +362,26 @@ describe('input modalities come from the catalog, not the model id', () => {
     expect(models.find(model => model.id === 'glm-5')?.inputModalities).toEqual(['text'])
     expect(models.find(model => model.id === 'mystery')?.inputModalities).toBeUndefined()
   })
+
+  it('preserves valid rateMultiplier and rateUnit values from ListAvailableModels', () => {
+    const models = parseAvailableModels({
+      models: [
+        { modelId: 'claude-opus-5', rateMultiplier: 2, rateUnit: 'Credit' },
+        { modelId: 'qwen3-coder-next', rateMultiplier: 0.06, rateUnit: ' Credit ' },
+        { modelId: 'free-preview', rateMultiplier: 0 },
+        { modelId: 'bad-rate', rateMultiplier: -1, rateUnit: '   ' },
+      ],
+    })
+    expect(models.find(model => model.id === 'claude-opus-5')).toMatchObject({
+      rateMultiplier: 2,
+      rateUnit: 'Credit',
+    })
+    expect(models.find(model => model.id === 'qwen3-coder-next')).toMatchObject({
+      rateMultiplier: 0.06,
+      rateUnit: 'Credit',
+    })
+    expect(models.find(model => model.id === 'free-preview')?.rateMultiplier).toBe(0)
+    expect(models.find(model => model.id === 'bad-rate')?.rateMultiplier).toBeUndefined()
+    expect(models.find(model => model.id === 'bad-rate')?.rateUnit).toBeUndefined()
+  })
 })

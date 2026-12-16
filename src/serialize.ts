@@ -322,10 +322,10 @@ function imagesOf(
  */
 function assertToolName(name: string): string {
   if (!TOOL_NAME_PATTERN.test(name)) {
-    throw new LlmError(
-      `Kiro rejects tool name "${name}"; names must match ${String(TOOL_NAME_PATTERN)}`,
-      'UNSUPPORTED_TOOL_NAME',
-    )
+    throw LlmError.fromFailure({
+      message: `Kiro rejects tool name "${name}"; names must match ${String(TOOL_NAME_PATTERN)}`,
+      code: 'UNSUPPORTED_TOOL_NAME',
+    })
   }
   return name
 }

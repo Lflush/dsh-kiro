@@ -302,7 +302,7 @@ function discoveryError(status: number, body: unknown): LlmError {
       : status === 429 ? 'RATE_LIMIT'
         : status >= 500 ? 'SERVER'
           : 'INVALID_REQUEST'
-  return new LlmError(message, code, { status })
+  return LlmError.fromFailure({ message, code, status })
 }
 
 /** Cached account-specific model discovery used by the adapter and web UI. */

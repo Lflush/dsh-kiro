@@ -337,12 +337,15 @@ export class KiroUsageService {
         : lastStatus === 429 ? 'RATE_LIMIT'
           : lastStatus >= 500 ? 'SERVER'
             : 'TRANSPORT'
-    throw new LlmError(
-      lastStatus > 0
-        ? `Kiro usage is temporarily unavailable (HTTP ${lastStatus})`
-        : 'Kiro usage is temporarily unavailable',
-      code,
-      { ...lastStatus > 0 ? { status: lastStatus } : {}, ...lastError === undefined ? {} : { cause: lastError } },
+    throw LlmError.fromFailure(
+      {
+        message: lastStatus > 0
+          ? `Kiro usage is temporarily unavailable (HTTP ${lastStatus})`
+          : 'Kiro usage is temporarily unavailable',
+        code,
+        ...lastStatus > 0 ? { status: lastStatus } : {},
+      },
+      lastError === undefined ? undefined : { cause: lastError },
     )
   }
 }

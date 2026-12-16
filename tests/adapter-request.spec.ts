@@ -230,7 +230,12 @@ describe('Kiro request identity and generation options', () => {
     }
     expect(read).toEqual(['att-1'])
     // The attachment store validates exact integer target dimensions.
-    expect(targets).toEqual([{ width: 1, height: 1, maxBytes: 3_750_000 }])
+    expect(targets).toEqual([{
+      width: 1,
+      height: 1,
+      maxImageBytes: 3_750_000,
+      imageTargetBytes: 3_750_000,
+    }])
     const body = JSON.parse(posted.at(-1)?.body ?? '{}') as WireRequest
     expect(body.conversationState.currentMessage.userInputMessage.images).toEqual([
       { format: 'png', source: { bytes: 'AQID' } },

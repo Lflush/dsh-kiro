@@ -475,7 +475,10 @@ export async function* translate(
     const exception = frame.headers[':exception-type']
     if (exception !== undefined) {
       const detail = new TextDecoder().decode(frame.payload)
-      throw new LlmError(`Kiro service exception ${exception}: ${detail.slice(0, 300)}`, exception)
+      throw LlmError.fromFailure({
+        message: `Kiro service exception ${exception}: ${detail.slice(0, 300)}`,
+        code: exception,
+      })
     }
     switch (frame.headers[':event-type']) {
       case 'assistantResponseEvent': {

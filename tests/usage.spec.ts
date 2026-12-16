@@ -69,7 +69,7 @@ describe('Kiro usage', () => {
     expect(url).toContain('resourceType=AGENTIC_REQUEST')
     expect(url).not.toContain('profileArn=')
     expect(headers.authorization).toBe('Bearer access')
-    expect(headers['x-amz-user-agent']).toContain('KiroIDE')
+    expect(headers['x-amz-user-agent']).toMatch(/KiroIDE-\d+\.\d+\.\d+/u)
     expect(proxy).toBe('http://proxy.example:8080')
     expect(service.current({ ...connection, profileArn: undefined })).toMatchObject({ plan: 'Kiro Pro' })
   })

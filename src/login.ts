@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { clearTokenCache, kiroAuthMethod } from './auth.ts'
 import { KiroAccountStore } from './accounts.ts'
 import type { KiroAuthMethod } from './auth.ts'
+import { kiroUserAgent } from './client-id.ts'
 import { normalizeExternalIdpCredentials } from './external-idp.ts'
 import { assertKiroProfileArn } from './profile.ts'
 import { assertKiroRegion } from './region.ts'
@@ -479,17 +480,19 @@ export async function importApiKey(
   regionValue: string | undefined,
   requestGet: LoginGetTransport,
   signal: AbortSignal,
+  clientVersion?: string,
 ): Promise<VerifiedImport> {
   const accessToken = apiKey.trim()
   if (accessToken.length === 0) throw new Error('Kiro API key is required')
   const region = assertKiroRegion(regionValue?.trim() || 'us-east-1')
   const url = new URL(`https://q.${region}.amazonaws.com/ListAvailableModels`)
   url.searchParams.set('origin', 'AI_EDITOR')
+  const agent = kiroUserAgent(clientVersion)
   const response = await requestGet(url.toString(), {
     authorization: `Bearer ${accessToken}`,
     TokenType: 'API_KEY',
-    'user-agent': 'aws-sdk-js/3.738.0 KiroIDE',
-    'x-amz-user-agent': 'aws-sdk-js/3.738.0 KiroIDE',
+    'user-agent': agent,
+    'x-amz-user-agent': agent,
   }, signal)
   const models = record(response.body)?.models
   if (response.status !== 200 || !Array.isArray(models) || models.length === 0) {

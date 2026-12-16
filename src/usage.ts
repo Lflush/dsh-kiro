@@ -3,10 +3,10 @@
 import { LlmError } from '@deepseek-ai/dsh-llm'
 import type { KiroConnectionOptions } from './adapter.ts'
 import type { KiroAuthMethod, KiroToken } from './auth.ts'
+import { kiroUserAgent } from './client-id.ts'
 import { getJson, postJsonWithHeaders } from './transport.ts'
 
 const DEFAULT_CACHE_TTL_MS = 5 * 60 * 1000
-const KIRO_USER_AGENT = 'aws-sdk-js/3.738.0 KiroIDE'
 /**
  * Limit value Kiro publishes for a plan with no usable bound. The installed
  * client treats a limit at or above it as "no limit" rather than a quota, so
@@ -230,11 +230,12 @@ function tokenTypeHeaders(authMethod: KiroAuthMethod): Record<string, string> {
   return {}
 }
 
-function headers(token: KiroToken): Record<string, string> {
+function headers(token: KiroToken, clientVersion?: string): Record<string, string> {
+  const agent = kiroUserAgent(clientVersion)
   return {
     authorization: `Bearer ${token.accessToken}`,
-    'user-agent': KIRO_USER_AGENT,
-    'x-amz-user-agent': KIRO_USER_AGENT,
+    'user-agent': agent,
+    'x-amz-user-agent': agent,
     ...tokenTypeHeaders(token.authMethod),
   }
 }
@@ -291,7 +292,7 @@ export class KiroUsageService {
       resourceType: 'AGENTIC_REQUEST',
       ...profileArn === undefined ? {} : { profileArn },
     })
-    const commonHeaders = headers(token)
+    const commonHeaders = headers(token, connection.clientVersion)
     const attempts: (() => Promise<{ status: number; body: unknown }>)[] = [
       () => this.getRequest(
         `https://codewhisperer.${region}.amazonaws.com/getUsageLimits?${codeWhispererQuery.toString()}`,

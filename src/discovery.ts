@@ -4,11 +4,11 @@ import { LlmError } from '@deepseek-ai/dsh-llm'
 import type { ModelModality } from '@deepseek-ai/dsh-llm'
 import type { KiroCatalogModel, KiroConnectionOptions } from './adapter.ts'
 import type { KiroAuthMethod, KiroToken } from './auth.ts'
+import { kiroUserAgent } from './client-id.ts'
 import { assertKiroProfileArn } from './profile.ts'
 import { getJson, postJsonWithHeaders } from './transport.ts'
 
 const DEFAULT_CACHE_TTL_MS = 5 * 60 * 1000
-const KIRO_USER_AGENT = 'aws-sdk-js/3.738.0 KiroIDE'
 /** Models requested per page; the service caps a page at its own maximum. */
 const PAGE_SIZE = 50
 /**
@@ -94,11 +94,12 @@ function tokenTypeHeaders(authMethod: KiroAuthMethod): Record<string, string> {
   return {}
 }
 
-function authHeaders(token: KiroToken): Record<string, string> {
+function authHeaders(token: KiroToken, clientVersion?: string): Record<string, string> {
+  const agent = kiroUserAgent(clientVersion)
   return {
     authorization: `Bearer ${token.accessToken}`,
-    'user-agent': KIRO_USER_AGENT,
-    'x-amz-user-agent': KIRO_USER_AGENT,
+    'user-agent': agent,
+    'x-amz-user-agent': agent,
     'x-amzn-codewhisperer-optout': 'true',
     ...tokenTypeHeaders(token.authMethod),
   }
@@ -106,7 +107,7 @@ function authHeaders(token: KiroToken): Record<string, string> {
 
 /** Resolve the best CodeWhisperer profile ARN for one OAuth credential. */
 export async function discoverKiroProfileArn(
-  connection: Pick<KiroConnectionOptions, 'region' | 'proxyUrl'>,
+  connection: Pick<KiroConnectionOptions, 'region' | 'proxyUrl' | 'clientVersion'>,
   token: KiroToken,
   signal: AbortSignal,
   request: ProfileDiscoveryRequest = postJsonWithHeaders,
@@ -118,12 +119,13 @@ export async function discoverKiroProfileArn(
     const endpoint = candidate === 'us-east-1'
       ? 'https://codewhisperer.us-east-1.amazonaws.com'
       : `https://q.${candidate}.amazonaws.com`
+    const baseHeaders = authHeaders(token, connection.clientVersion)
     const attempts = [
-      { url: `${endpoint}/ListAvailableProfiles`, headers: authHeaders(token) },
+      { url: `${endpoint}/ListAvailableProfiles`, headers: baseHeaders },
       {
         url: endpoint,
         headers: {
-          ...authHeaders(token),
+          ...baseHeaders,
           'content-type': 'application/x-amz-json-1.0',
           'x-amz-target': 'AmazonCodeWhispererService.ListAvailableProfiles',
         },
@@ -333,8 +335,8 @@ export class KiroModelDiscovery {
       : `https://q.${region}.amazonaws.com`
   }
 
-  private headers(token: KiroToken): Record<string, string> {
-    return authHeaders(token)
+  private headers(token: KiroToken, clientVersion?: string): Record<string, string> {
+    return authHeaders(token, clientVersion)
   }
 
   private async discoverProfile(
@@ -407,7 +409,7 @@ export class KiroModelDiscovery {
       }
       const response = await this.requestJson(
         url.toString(),
-        this.headers(token),
+        this.headers(token, connection.clientVersion),
         connection.proxyUrl,
         signal,
       )

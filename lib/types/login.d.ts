@@ -117,7 +117,7 @@ export interface VerifiedImport {
     models: number;
 }
 /** Validate a long-lived Kiro API key against its actual model catalog. */
-export declare function importApiKey(apiKey: string, regionValue: string | undefined, requestGet: LoginGetTransport, signal: AbortSignal): Promise<VerifiedImport>;
+export declare function importApiKey(apiKey: string, regionValue: string | undefined, requestGet: LoginGetTransport, signal: AbortSignal, clientVersion?: string): Promise<VerifiedImport>;
 /** Convert CLIProxyAPI-compatible Microsoft external-IdP JSON into managed credentials. */
 export declare function importExternalIdp(raw: unknown): ManagedCredentials;
 /** Targeting and labelling a login supplies when it stores its credential. */

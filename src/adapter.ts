@@ -34,6 +34,7 @@ import type {
 import { requestImageDimensions } from '@deepseek-ai/dsh-attachment'
 import type { AttachmentId, ImageAttachmentRef, ImageMediaType, ImageRequestTarget } from '@deepseek-ai/dsh-attachment'
 import { idleWatchdog, timeoutOf } from '@deepseek-ai/dsh-timeout'
+import { kiroUserAgent } from './client-id.ts'
 import { decodeFrames } from './eventstream.ts'
 import { serializeRequest } from './serialize.ts'
 import type { WireImageBlock } from './types.ts'
@@ -49,8 +50,6 @@ export const DEFAULT_STREAM_IDLE_TIMEOUT_MS = 300_000
 export const DEFAULT_CONTEXT_WINDOW = 200_000
 /** Timeout code distinguishing watchdog expiry from caller cancellation. */
 const STREAM_IDLE_TIMEOUT_CODE = 'LLM_STREAM_IDLE_TIMEOUT'
-/** User agent Kiro's own IDE sends; the service gates model access on it. */
-const KIRO_USER_AGENT = 'aws-sdk-js/3.738.0 KiroIDE'
 const CODEWHISPERER_TARGET = 'AmazonCodeWhispererStreamingService.GenerateAssistantResponse'
 
 const OFF = ReasoningEffortId('off')
@@ -182,6 +181,8 @@ export interface KiroConnectionOptions {
   proxyUrl?: string
   /** CodeWhisperer profile the account bills against; omitted uses the account default. */
   profileArn?: string
+  /** Explicit Kiro IDE version sent in `KiroIDE-<version>`; omitted uses the live/default release. */
+  clientVersion?: string
   /** Request defaults applied to every call. */
   defaults: RequestDefaults
   /** Positive context capacity used when the selected model has no exact value. */
@@ -604,6 +605,7 @@ export class KiroAdapter extends LlmAdapter {
         : { maxTokensBounds: selected.maxTokensBounds },
       images,
     ))
+    const agent = kiroUserAgent(connection.clientVersion)
     const response = await post({
       url,
       headers: {
@@ -618,8 +620,8 @@ export class KiroAdapter extends LlmAdapter {
         // support this application", so this header is a protocol constant
         // rather than attribution. Harness attribution therefore travels in
         // `x-amz-user-agent`, which the service passes through.
-        'user-agent': KIRO_USER_AGENT,
-        'x-amz-user-agent': `${KIRO_USER_AGENT} ${userAgent()}`,
+        'user-agent': agent,
+        'x-amz-user-agent': `${agent} ${userAgent()}`,
       },
       body,
       signal,

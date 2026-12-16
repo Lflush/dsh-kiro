@@ -30,6 +30,12 @@ import {
 } from './adapter.ts'
 import type { AttachmentStore, KiroCatalogModel, KiroConnectionOptions } from './adapter.ts'
 import { kiroCredentialDirectory, resolveTokenFromDirectories } from './auth.ts'
+import {
+  assertKiroClientVersion,
+  KIRO_CLIENT_VERSION,
+  kiroUserAgent,
+  refreshKiroClientVersion,
+} from './client-id.ts'
 import { discoverKiroProfileArn, KiroModelDiscovery } from './discovery.ts'
 import { credentialDirectory } from './paths.ts'
 import { FileModelSettingsStore } from './model-settings.ts'
@@ -73,6 +79,12 @@ export type {
 } from './accounts.ts'
 export type { KiroToken, TokenSourceOptions } from './auth.ts'
 export type { DirectoryTokenSourceOptions, KiroAuthMethod } from './auth.ts'
+export {
+  assertKiroClientVersion,
+  KIRO_CLIENT_VERSION,
+  kiroUserAgent,
+  refreshKiroClientVersion,
+} from './client-id.ts'
 export {
   discoverKiroProfileArn,
   KiroModelDiscovery,
@@ -191,6 +203,8 @@ export interface Config {
   region: Volatile<string | undefined>
   /** CodeWhisperer profile ARN; omitted uses the account default. */
   profileArn: Volatile<string | undefined>
+  /** Optional Kiro IDE client version override (`KiroIDE-<version>`); omitted uses the live/default release. */
+  clientVersion: Volatile<string | undefined>
   /** Deployment thinking policy; `disabled` suppresses model reasoning. */
   thinking: Volatile<'enabled' | 'disabled' | undefined>
   /** Optional provider-wide override; omission follows each model's live default. */
@@ -245,6 +259,7 @@ export const Config = z.object({
   proxyUrl: z.string().volatile(),
   region: z.string().volatile(),
   profileArn: z.string().volatile(),
+  clientVersion: z.string().volatile(),
   thinking: z.union(['enabled', 'disabled']).volatile(),
   reasoningEffort: z.union(['none', 'off', 'low', 'medium', 'high', 'xhigh', 'max']).volatile(),
   defaultContextWindow: z.number().step(1).min(1).default(DEFAULT_CONTEXT_WINDOW).volatile(),
@@ -363,6 +378,9 @@ export function resolveAdapterOptions(config: Options): ResolvedKiroOptions {
   if (config.proxyUrl !== undefined) parseProxyUrl(config.proxyUrl)
   const region = config.region === undefined ? undefined : assertKiroRegion(config.region)
   const profileArn = config.profileArn === undefined ? undefined : assertKiroProfileArn(config.profileArn)
+  const clientVersion = config.clientVersion === undefined || config.clientVersion.trim().length === 0
+    ? undefined
+    : assertKiroClientVersion(config.clientVersion)
   if (config.defaultContextWindow !== undefined
     && (!Number.isInteger(config.defaultContextWindow) || config.defaultContextWindow <= 0)) {
     throw new Error('llm-kiro: defaultContextWindow must be a positive integer')
@@ -391,6 +409,7 @@ export function resolveAdapterOptions(config: Options): ResolvedKiroOptions {
     ...config.proxyUrl === undefined ? {} : { proxyUrl: config.proxyUrl },
     ...region === undefined ? {} : { region },
     ...profileArn === undefined ? {} : { profileArn },
+    ...clientVersion === undefined ? {} : { clientVersion },
     defaults: {
       thinking: config.thinking,
       ...config.thinking === 'disabled'
@@ -430,6 +449,7 @@ export function apply(ctx: Context, config: Config): void {
     }
   }
   options()
+  void refreshKiroClientVersion(options().proxyUrl)
 
   const managedDirectory = credentialDirectory()
   const tokenResolver = (connection: KiroConnectionOptions, signal: AbortSignal) =>

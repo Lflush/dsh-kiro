@@ -85,6 +85,8 @@ export interface KiroConnectionOptions {
     proxyUrl?: string;
     /** CodeWhisperer profile the account bills against; omitted uses the account default. */
     profileArn?: string;
+    /** Explicit Kiro IDE version sent in `KiroIDE-<version>`; omitted uses the live/default release. */
+    clientVersion?: string;
     /** Request defaults applied to every call. */
     defaults: RequestDefaults;
     /** Positive context capacity used when the selected model has no exact value. */

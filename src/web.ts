@@ -499,6 +499,7 @@ export function registerWebApi(ctx: Context, dependencies: WebDependencies): voi
         optionalText(body.region) ?? connection.region,
         (url, headers, requestSignal) => getJson(url, headers, connection.proxyUrl, requestSignal),
         signal,
+        connection.clientVersion,
       )
       credentials = checked.credentials
       verified = { models: checked.models }

@@ -223,12 +223,12 @@ window.__ModuleLoader__.load({
       showTurnCreditsHint: '在每条回复底部操作按钮旁显示本轮实际消耗的 Kiro Credits。',
     }
 
-    function translator(ctx) {
-      const bound = ctx.locale && typeof ctx.locale.bind === 'function' ? ctx.locale.bind(NS) : undefined
+    function translator(ctx, ns = NS) {
+      const bound = ctx.locale && typeof ctx.locale.bind === 'function' ? ctx.locale.bind(ns) : undefined
       return (key) => {
         if (bound) {
           const value = bound(key)
-          if (value && value !== key && value !== `${NS}.${key}`) return value
+          if (value && value !== key && value !== `${ns}.${key}`) return value
         }
         const active = ctx.locale && typeof ctx.locale.getLocale === 'function'
           ? ctx.locale.getLocale()?.active
@@ -345,9 +345,12 @@ window.__ModuleLoader__.load({
     }
 
     function installStyle() {
-      if (document.getElementById(STYLE_ID)) return
-      const style = document.createElement('style')
-      style.id = STYLE_ID
+      let style = document.getElementById(STYLE_ID)
+      const created = !style
+      if (!style) {
+        style = document.createElement('style')
+        style.id = STYLE_ID
+      }
       style.textContent = `
 .dshk-wrap{box-sizing:border-box;width:100%;max-width:820px;padding:0 0 28px;color:#111827}
 .dshk-title{display:flex;align-items:center;gap:10px;margin:0;font-size:21px;font-weight:750}
@@ -411,7 +414,10 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
 @media(max-width:620px){.dshk-grid{grid-template-columns:1fr}.dshk-field-wide{grid-column:auto}.dshk-auth-url-row{align-items:stretch;flex-direction:column}.dshk-head{align-items:flex-start;flex-direction:column}.dshk-usage-top{align-items:flex-start;flex-direction:column;gap:2px}.dshk-usage-metric{text-align:left}.dshk-model-sub{white-space:normal}.dshk-account{align-items:flex-start;flex-direction:column}.dshk-account-actions{flex-wrap:wrap}}
 @media(prefers-color-scheme:dark){.dshk-notice{background:#0f2a1a;color:#86efac}.dshk-wrap{color:#f3f4f6}.dshk-card,.dshk-modal{border-color:#303642;background:#171a21}.dshk-modal-head{border-color:#303642}.dshk-status,.dshk-model{background:#1d2129;border-color:#303642;color:#d1d5db}.dshk-model:hover{border-color:#8b5cf6;background:#282333}.dshk-rate{background:#332a52;color:#c4b5fd}.dshk-pref{border-color:#303642}.dshk-btn,.dshk-input,.dshk-method{border-color:#434b59;background:#20242d;color:#f3f4f6}.dshk-method:hover{border-color:#8b5cf6;background:#282333}.dshk-method-icon{background:#332a52;color:#c4b5fd}.dshk-close:hover{background:#272c35}.dshk-form,.dshk-usage{border-color:#303642}.dshk-context{border-color:#303642}.dshk-context-label{color:#d1d5db}.dshk-field{color:#d1d5db}.dshk-code{border-color:#4338ca;background:#272447;color:#c7d2fe}.dshk-bar{background:#303642}.dshk-plan{background:#332a52;color:#c4b5fd}.dshk-link-btn{color:#c4b5fd}.dshk-quota{border-color:#434b59;background:#20242d;color:#d1d5db}.dshk-quota:hover{background:#282333}.dshk-account{background:#1d2129;border-color:#303642}.dshk-account-active{border-color:#8b5cf6;background:#282333}.dshk-account-sub{color:#9ca3af}.dshk-danger{color:#fca5a5}}
 `
-      document.head.appendChild(style)
+      if (created) document.head.appendChild(style)
+      return () => {
+        if (style && style.parentNode) style.parentNode.removeChild(style)
+      }
     }
 
     function formatTokens(value) {
@@ -484,8 +490,8 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
       return ''
     }
 
-    function KiroTurnCredits({ ctx, sessionId, messageId, useChat }) {
-      const t = useMemo(() => translator(ctx), [ctx])
+    function KiroTurnCredits({ ctx, ns = NS, sessionId, messageId, useChat }) {
+      const t = useMemo(() => translator(ctx, ns), [ctx, ns])
       const [enabled, setEnabled] = useState(() => readShowTurnCredits())
       const [summary, setSummary] = useState(undefined)
       const span = typeof useChat === 'function'
@@ -593,8 +599,8 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
       return Boolean(current && current.provider === 'kiro' && typeof current.model === 'string')
     }
 
-    function KiroQuota({ ctx, directory }) {
-      const t = useMemo(() => translator(ctx), [ctx])
+    function KiroQuota({ ctx, ns = NS, directory }) {
+      const t = useMemo(() => translator(ctx, ns), [ctx, ns])
       const [usage, setUsage] = useState(undefined)
       const [busy, setBusy] = useState(false)
       const [failed, setFailed] = useState(false)
@@ -671,8 +677,8 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
       label)
     }
 
-    function KiroSettings({ ctx }) {
-      const t = useMemo(() => translator(ctx), [ctx])
+    function KiroSettings({ ctx, ns = NS }) {
+      const t = useMemo(() => translator(ctx, ns), [ctx, ns])
       const [status, setStatus] = useState(undefined)
       const [busy, setBusy] = useState('')
       const [error, setError] = useState('')
@@ -1302,7 +1308,8 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
-        installStyle()
+        if (typeof ctx.effect === 'function') ctx.effect(() => installStyle())
+        else installStyle()
         // The observer and its scope belong to this plugin's lifetime: an
         // undisposed one keeps watching the DOM after an unload or reload.
         if (typeof ctx.effect === 'function') {
@@ -1311,19 +1318,31 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
           if (window.__kiroNavIconDispose) window.__kiroNavIconDispose()
           window.__kiroNavIconDispose = installNavIcon()
         }
-        if (ctx.locale && typeof ctx.locale.register === 'function') ctx.locale.register(NS, { en, zh })
+        let activeNs = NS
+        if (ctx.locale && typeof ctx.locale.register === 'function') {
+          let dispose
+          try {
+            dispose = ctx.locale.register(NS, { en, zh })
+          } catch {
+            activeNs = `${NS}-${Date.now().toString(36)}`
+            dispose = ctx.locale.register(activeNs, { en, zh })
+          }
+          if (typeof ctx.effect === 'function' && typeof dispose === 'function') {
+            ctx.effect(() => dispose)
+          }
+        }
         ctx.slots.inject('settings.section', () => ctx.slots.register({
           name: 'settings.section',
           id: 'kiro',
           order: 12,
           label: () => 'Kiro',
-        }, () => React.createElement(KiroSettings, { ctx })))
+        }, () => React.createElement(KiroSettings, { ctx, ns: activeNs })))
         ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({
           name: 'conversation.chat.assistant-actions',
           id: 'kiro-turn-credits',
           order: 100,
-          locale: NS,
-        }, (props) => React.createElement(KiroTurnCredits, { ...props, ctx })))
+          locale: activeNs,
+        }, (props) => React.createElement(KiroTurnCredits, { ...props, ctx, ns: activeNs })))
         // The quota the account is actually spending belongs beside the control
         // that spends it, the way the Antigravity and Codex plugins show theirs.
         // The chip answers "what is left of the plan this session is spending",
@@ -1337,11 +1356,11 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
             name: 'conversation.input.right',
             id: 'kiro-quota',
             order: 20,
-            locale: NS,
+            locale: activeNs,
             ...typeof directoryFor !== 'function' ? {} : {
               inject: (sessionId) => ({ directory: host.modelDirectories.directoryFor(sessionId).store }),
             },
-          }, (props) => React.createElement(KiroQuota, { ...props, ctx })))
+          }, (props) => React.createElement(KiroQuota, { ...props, ctx, ns: activeNs })))
         }
         if (typeof ctx.inject === 'function') ctx.inject(['slots', 'modelDirectories'], registerQuota)
         else registerQuota(ctx)

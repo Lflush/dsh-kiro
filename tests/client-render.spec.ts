@@ -511,4 +511,67 @@ describe('the shipped settings page and composer chip', () => {
     expect(textOf(turnView.tree as Element)).toBe('1.25 credits')
     expect(turnView.calls.some(call => call.path.startsWith('/turn-credits?sessionId=session-abc'))).toBe(true)
   })
+
+  it('disposes locale dictionaries across hot-reloads and survives an already-occupied namespace', () => {
+    const source = readFileSync(new URL('../client/index.cjs', import.meta.url), 'utf8')
+    let captured: { id: string; factory: (req: (name: string) => unknown) => { apply: (ctx: unknown) => void } } | undefined
+    ;(globalThis as any).window = {
+      __ModuleLoader__: { load: (entry: typeof captured) => { captured = entry } },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      setInterval: () => 1,
+      clearInterval: () => {},
+      setTimeout: () => 1,
+      clearTimeout: () => {},
+    }
+    ;(globalThis as any).document = {
+      getElementById: () => null,
+      createElement: () => ({ id: '', textContent: '' }),
+      head: { appendChild: () => {} },
+      body: {},
+      querySelectorAll: () => [],
+    }
+    ;(globalThis as any).MutationObserver = class { observe(): void {} disconnect(): void {} }
+    new Function(source)()
+    expect(captured?.id).toBe('dsh-kiro')
+
+    const plugin = captured!.factory(() => createReact()['React'])
+    const activeNamespaces = new Set<string>()
+    const makeCtx = () => {
+      const disposers: (() => void)[] = []
+      return {
+        disposers,
+        ctx: {
+          effect: (fn: () => (() => void) | void) => {
+            const cleanup = fn()
+            if (typeof cleanup === 'function') disposers.push(cleanup)
+          },
+          locale: {
+            register: (ns: string) => {
+              if (activeNamespaces.has(ns)) throw new Error(`locale namespace "${ns}" already has locale "en"`)
+              activeNamespaces.add(ns)
+              return () => { activeNamespaces.delete(ns) }
+            },
+          },
+          slots: { inject: (_name: string, register: () => void) => register(), register: () => () => {} },
+        },
+      }
+    }
+
+    // Reload 1 -> dispose -> Reload 2 reuses 'dsh-kiro' cleanly.
+    const first = makeCtx()
+    plugin.apply(first.ctx)
+    expect(activeNamespaces.has('dsh-kiro')).toBe(true)
+    for (const d of first.disposers) d()
+    expect(activeNamespaces.has('dsh-kiro')).toBe(false)
+
+    const second = makeCtx()
+    plugin.apply(second.ctx)
+    expect(activeNamespaces.has('dsh-kiro')).toBe(true)
+
+    // Even if a prior legacy version leaked 'dsh-kiro' without disposing, apply() still succeeds.
+    const third = makeCtx()
+    expect(() => plugin.apply(third.ctx)).not.toThrow()
+    expect(activeNamespaces.size).toBe(2)
+  })
 })

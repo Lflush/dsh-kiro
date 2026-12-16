@@ -1,7 +1,7 @@
 {
   "name": "dsh-kiro",
   "description": "Kiro provider for DeepSeek Harness with multi-method login, usage, model controls, and token/profile refresh",
-  "version": "0.1.23",
+  "version": "0.1.25",
   "type": "module",
   "license": "MIT",
   "author": {
@@ -56,6 +56,9 @@
       "patch": "./cordis.patch.yml"
     },
     "client": {
+      "external": [
+        "react"
+      ],
       "inject": [
         "@deepseek-ai/dsh-client-ui-settings",
         "@deepseek-ai/dsh-client-ui-conversation",

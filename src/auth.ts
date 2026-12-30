@@ -100,6 +100,8 @@ export interface TokenSourceOptions {
 
 export interface DirectoryTokenSourceOptions extends Omit<TokenSourceOptions, 'cacheDir' | 'persistRefresh'> {
   writableDirectories?: readonly string[]
+  /** Explicit local source labels for single-file sign-ins without a store account. */
+  creditSources?: ReadonlyMap<string, 'source:kiro' | 'source:managed'>
 }
 
 /**
@@ -455,7 +457,7 @@ export async function resolveTokenFromDirectories(
 ): Promise<KiroToken> {
   const unique = [...new Set(directories)]
   const writable = new Set(options.writableDirectories ?? [])
-  const { writableDirectories: _writableDirectories, ...resolveOptions } = options
+  const { writableDirectories: _writableDirectories, creditSources, ...resolveOptions } = options
   let lastMissing: unknown
   for (const cacheDir of unique) {
     const store = new KiroAccountStore(cacheDir)
@@ -475,11 +477,15 @@ export async function resolveTokenFromDirectories(
       }
     }
     try {
-      return await resolveToken({
+      const token = await resolveToken({
         ...resolveOptions,
         cacheDir,
         persistRefresh: writable.has(cacheDir),
       })
+      // A source is not a personal identity. Never derive one from a secret or
+      // attribute an old charge to the account currently selected in Settings.
+      const source = creditSources?.get(cacheDir)
+      return source === undefined ? token : { ...token, accountId: source }
     } catch (error: unknown) {
       if ((error as { code?: unknown }).code !== 'MISSING_CREDENTIAL') throw error
       lastMissing = error

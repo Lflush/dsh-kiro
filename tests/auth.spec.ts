@@ -20,6 +20,21 @@ async function credentialDirectory(value: Record<string, unknown>): Promise<stri
 }
 
 describe('Kiro IDE/CLI credential vocabulary', () => {
+  it('labels only the selected single-file source without changing its contents or cached token', async () => {
+    const external = await credentialDirectory({ accessToken: 'example', authMethod: 'api_key' })
+    const managed = await credentialDirectory({ accessToken: 'managed', authMethod: 'api_key' })
+    const original = await readFile(join(external, 'kiro-auth-token.json'), 'utf8')
+    const base = { expiryBufferMs: 0, fetchJson: vi.fn(), writableDirectories: [managed] }
+    const creditSources = new Map([[external, 'source:kiro'], [managed, 'source:managed']] as const)
+    const options = { ...base, creditSources }
+    const ide = await resolveTokenFromDirectories([join(managed, 'absent'), external], options)
+    expect(ide.accountId).toBe('source:kiro')
+    expect((await resolveTokenFromDirectories([managed, external], options)).accountId).toBe('source:managed')
+    expect((await resolveTokenFromDirectories([external], base)).accountId).toBeUndefined()
+    expect(await readFile(join(external, 'kiro-auth-token.json'), 'utf8')).toBe(original)
+    expect(base.fetchJson).not.toHaveBeenCalled()
+  })
+
   /**
    * A fresh install has no plugin-owned sign-in, so the adapter falls back to
    * Kiro IDE/CLI's own SSO cache. That file records the method with Kiro's

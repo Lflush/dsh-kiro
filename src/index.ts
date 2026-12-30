@@ -58,7 +58,7 @@ export {
 } from './adapter.ts'
 export type { KiroAdapterOptions, KiroCatalogModel, KiroConnectionOptions } from './adapter.ts'
 export { KiroCreditLedger } from './credits.ts'
-export type { CreditSummary, CreditDetails, CreditStats, CreditBucket, CreditPeriod } from './credits.ts'
+export type { CreditSummary, CreditDetails, CreditStats, CreditBucket, CreditPeriod, CreditPage, CreditCall, CreditTurnSummary } from './credits.ts'
 export {
   clearTokenCache,
   DEFAULT_REGION,
@@ -469,11 +469,16 @@ export function apply(ctx: Context, config: Config): void {
   void refreshKiroClientVersion(options().proxyUrl, undefined, lifetime.signal)
 
   const managedDirectory = credentialDirectory()
+  const externalDirectory = kiroCredentialDirectory()
+  const creditSources = new Map<string, 'source:kiro' | 'source:managed'>([
+    [externalDirectory, 'source:kiro'], [managedDirectory, 'source:managed'],
+  ])
   const tokenResolver = (connection: KiroConnectionOptions, signal: AbortSignal) =>
     resolveTokenFromDirectories([
       managedDirectory,
-      kiroCredentialDirectory(),
+      externalDirectory,
     ], {
+      creditSources,
       expiryBufferMs: connection.tokenExpiryBufferMs,
       fetchJson: (url, body) => postJson(url, body, connection.proxyUrl, signal),
       fetchForm: (url, body) => postForm(url, body, connection.proxyUrl, signal),

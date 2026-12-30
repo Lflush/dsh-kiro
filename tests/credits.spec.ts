@@ -156,6 +156,90 @@ describe('KiroCreditLedger', () => {
     })
   })
 
+  it('counts local calendar days across years, includes today, and keeps all-time results sparse', async () => {
+    const ledger = new KiroCreditLedger(directory)
+    const now = new Date(2027, 0, 3, 13, 30).getTime()
+    const week = new Date(2026, 11, 28).getTime()
+    const month = new Date(2026, 11, 5).getTime()
+    await ledger.record('s', 1, now)
+    await ledger.record('s', 2, month)
+    await ledger.record('s', 4, week)
+    await ledger.record('s', 8, week - 1)
+    await ledger.record('s', 16, month - 1)
+    await ledger.record('s', 32, now + 1)
+    const seven = await ledger.stats('7d', now)
+    expect(seven).toMatchObject({ calls: 2, credits: 5, from: week, to: now })
+    expect(seven.days).toHaveLength(7)
+    const thirty = await ledger.stats('30d', now)
+    expect(thirty).toMatchObject({ calls: 4, credits: 15, from: month, to: now })
+    expect(thirty.days).toHaveLength(30)
+    const all = await ledger.stats('all', now)
+    expect(all).toMatchObject({ calls: 5, credits: 31, from: 0, to: now })
+    expect(all.days.map(row => row.key)).toEqual(['2026-12-04', '2026-12-05', '2026-12-27', '2026-12-28', '2027-01-03'])
+    for (const stats of [seven, thirty, all]) {
+      const page = await ledger.details(stats.period, 0, 50, now)
+      expect(page).toMatchObject({ total: stats.calls, from: stats.from, to: stats.to })
+      expect(page.items.reduce((total, row) => total + row.credits, 0)).toBe(stats.credits)
+    }
+  })
+
+  it('exposes only public per-call fields and never invents provenance for old counts', async () => {
+    const ledger = new KiroCreditLedger(directory)
+    const metrics = { model: 'sonnet', accountId: 'source:kiro', durationMs: 0, inputTokens: 120, outputTokens: 0 }
+    await writeFile(join(directory, 's.jsonl'), '{"t":5,"c":1}\n' + JSON.stringify({
+      ...metrics, v: 2, t: 10, c: 0.25, attemptId: 'secret-attempt', token: 'private', prompt: 'private',
+    }) + '\n')
+    await ledger.record('s', 0.009028, 15, { ...metrics, turn: 0, step: 0, estimated: true, outcome: 'stop', attemptId: 'hidden' })
+    await ledger.record('_unscoped', 0, 20, { purpose: 'session-title', accountId: 'source:managed', inputTokens: 5, estimated: false })
+    const page = await ledger.details('all', 0, 4, 20)
+    expect(page.items).toEqual([
+      { timestamp: 20, credits: 0, sessionId: '', purpose: 'session-title', model: '', accountId: 'source:managed', inputTokens: 5, estimated: false, legacy: false },
+      { ...metrics, timestamp: 15, credits: 0.009028, sessionId: 's', turn: 0, step: 0, estimated: true, outcome: 'stop', purpose: 'chat', legacy: false },
+      { ...metrics, timestamp: 10, credits: 0.25, sessionId: 's', purpose: 'chat', legacy: false },
+      { timestamp: 5, credits: 1, sessionId: 's', purpose: '', accountId: '', model: '', legacy: true },
+    ])
+    expect(JSON.stringify(page)).not.toMatch(/attemptId|private|secret|hidden/u)
+    page.items[0]!.credits = 99
+    expect((await ledger.details('all', 0, 1, 20)).items[0]!.credits).toBe(0)
+  })
+
+  it('paginates equal timestamps stably across sessions and bounded selection windows', async () => {
+    const ledger = new KiroCreditLedger(directory)
+    const lines = Array.from({ length: 8300 }, (_, i) => JSON.stringify({ t: 1, c: i }))
+    await writeFile(join(directory, 'z.jsonl'), lines.join('\n') + '\n')
+    await ledger.record('a', 10000, 1)
+    await ledger.record('z', 10001, 2)
+    const expected = [10001, 10000, ...lines.map((_, i) => i).reverse()]
+    for (const offset of [0, 1, 4095, 4096, 8190, 8299, 8302, Number.MAX_SAFE_INTEGER]) {
+      const page = await ledger.details('all', offset, 50, 2)
+      expect(page.total).toBe(expected.length)
+      expect(page.items.map(row => row.credits)).toEqual(expected.slice(offset, offset + 50))
+    }
+    await expect(ledger.details('all', -1, 1)).rejects.toThrow(RangeError)
+    await expect(ledger.details('all', 1.5, 1)).rejects.toThrow(RangeError)
+    await expect(ledger.details('all', 0, 0)).rejects.toThrow(RangeError)
+    await expect(ledger.details('all', 0, 51)).rejects.toThrow(RangeError)
+    await expect(ledger.details('all', 0, 1, Number.NaN)).rejects.toThrow(RangeError)
+  })
+
+  it('only totals complete turn counters on cold, cached and incremental reads', async () => {
+    const ledger = new KiroCreditLedger(directory)
+    const query = () => ledger.turnSummary('s', 3, 10, 20)
+    await ledger.record('s', 1, 9, { turn: 3, inputTokens: 0, outputTokens: 2, durationMs: 40, estimated: false })
+    await ledger.record('s', 2, 12, { purpose: 'session-title' })
+    await expect(query()).resolves.toEqual({ credits: 1, calls: 1, sessionCredits: 3, inputTokens: 0, outputTokens: 2, durationMs: 40, estimated: false })
+    await ledger.record('s', 3, 15, { turn: 3, inputTokens: 5, outputTokens: 6, durationMs: 10, estimated: true })
+    await ledger.record('s', 1, 18, { inputTokens: 1, outputTokens: 2, durationMs: 0, estimated: false })
+    const complete = { credits: 5, calls: 3, sessionCredits: 7, inputTokens: 6, outputTokens: 10, durationMs: 50, estimated: true }
+    await expect(query()).resolves.toEqual(complete)
+    await expect(query()).resolves.toEqual(complete)
+    await ledger.record('s', 4, 21, { turn: 3, inputTokens: 2, outputTokens: 2 })
+    await expect(query()).resolves.toEqual({ credits: 9, calls: 4, sessionCredits: 11, inputTokens: 8, outputTokens: 12 })
+    await appendFile(join(directory, 's.jsonl'), '{"t":17,"c":2}\n')
+    await expect(query()).resolves.toEqual({ credits: 11, calls: 5, sessionCredits: 13 })
+    await expect(query()).resolves.toEqual({ credits: 11, calls: 5, sessionCredits: 13 })
+  })
+
   it('skips invalid, oversized, and interrupted JSONL records without losing the next write', async () => {
     const ledger = new KiroCreditLedger(directory)
     const file = join(directory, 's.jsonl')

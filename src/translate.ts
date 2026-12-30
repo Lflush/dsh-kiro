@@ -425,6 +425,7 @@ export async function* translate(
   contextWindow?: number,
   onMetering?: (credits: number) => void,
   toolNames?: ToolNameIndex,
+  onUsageSource?: (estimated: boolean) => void,
 ): AsyncGenerator<StreamChunk> {
   const router = new TextRouter()
   const guard = new LegacyMarkerGuard()
@@ -608,6 +609,10 @@ export async function* translate(
     : reason
   const priced = usage
     ?? contextUsageTokens(contextPercentage, contextWindow, outputCharacters)
-  if (priced !== undefined) yield { type: 'usage', usage: priced }
+  if (priced !== undefined) {
+    // Keep adapter-only provenance out of the host StreamChunk contract.
+    onUsageSource?.(usage === undefined)
+    yield { type: 'usage', usage: priced }
+  }
   yield { type: 'finish', reason: settled }
 }

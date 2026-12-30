@@ -97,7 +97,19 @@ describe('local credit API', () => {
     expect(legacy.value.value).toEqual({ credits: 1.125, calls: 2 })
   })
 
-  it.each(['credits/stats?period=year', 'turn-credits?sessionId=s&turn=2',
+  it.each(['all', '7d', '30d'])('pages through %s without mixing in newer calls', async period => {
+    const now = Date.now()
+    await ledger.record('test', 0.009028, now, { purpose: 'session-title', accountId: 'source:kiro', attemptId: 'private' })
+    const stats = await call('GET', `/kiro/api/credits/stats?period=${period}`)
+    const cutoff = stats.value.value.to
+    await ledger.record('test', 1, cutoff + 1)
+    const result = await call('GET', `/kiro/api/credits/details?period=${period}&offset=0&limit=1&to=${cutoff}`)
+    expect(result.value.value).toMatchObject({ total: 1, items: [{ credits: 0.009028, purpose: 'session-title', accountId: 'source:kiro' }] })
+    expect(JSON.stringify(result.value)).not.toContain('private')
+  })
+
+  it.each(['credits/details?offset=-1', 'credits/details?limit=51', 'credits/details?limit=1.5',
+    'credits/details?to=NaN', 'credits/details?period=year', 'credits/stats?period=year', 'turn-credits?sessionId=s&turn=2',
     'turn-credits?sessionId=s&turn=-1&from=0&to=1', 'turn-credits?sessionId=s&turn=0&from=2&to=1'])('rejects %s', async path => {
     expect((await call('GET', '/kiro/api/' + path)).status).toBe(400)
   })

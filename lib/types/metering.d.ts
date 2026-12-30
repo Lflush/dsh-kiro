@@ -40,6 +40,7 @@ export declare class CallMeter {
     private readonly sessionId;
     constructor(options: GenerateOptions, attempt?: Attempt);
     readonly add: (credits: number) => void;
+    readonly noteEstimate: (estimated: boolean) => void;
     observe(chunk: StreamChunk): void;
     close(record: CreditRecorder, accountId?: string): void;
 }

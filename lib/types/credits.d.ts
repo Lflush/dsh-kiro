@@ -1,22 +1,48 @@
 /** Persistent per-session Kiro credit metering ledger. */
+interface CreditMetrics {
+    durationMs?: number;
+    inputTokens?: number;
+    outputTokens?: number;
+    /** Absent when historical counts have unknown provenance. */
+    estimated?: boolean;
+}
 /** Only provider/request identifiers and numeric counters, never request or credential objects. */
-export interface CreditDetails {
+export interface CreditDetails extends CreditMetrics {
     model?: string;
     accountId?: string;
     purpose?: string;
     turn?: number;
     step?: number;
     attemptId?: string;
-    durationMs?: number;
-    inputTokens?: number;
-    outputTokens?: number;
     outcome?: string;
 }
 export interface CreditSummary {
     credits: number;
     calls: number;
 }
-export type CreditPeriod = 'today' | 'week' | 'month';
+export interface CreditTurnSummary extends CreditSummary, CreditMetrics {
+    sessionCredits: number;
+}
+export type CreditPeriod = 'today' | 'week' | 'month' | '7d' | '30d' | 'all';
+export interface CreditCall extends CreditMetrics {
+    timestamp: number;
+    credits: number;
+    sessionId: string;
+    model: string;
+    accountId: string;
+    purpose: string;
+    turn?: number;
+    step?: number;
+    outcome?: string;
+    legacy: boolean;
+}
+export interface CreditPage {
+    period: CreditPeriod;
+    from: number;
+    to: number;
+    items: CreditCall[];
+    total: number;
+}
 export interface CreditBucket extends CreditSummary {
     key: string;
 }
@@ -46,10 +72,14 @@ export declare class KiroCreditLedger {
     /** Original API: inclusive bounds, all purposes. */
     sum(sessionId: string, from?: number, to?: number): Promise<CreditSummary>;
     /** Exact turn takes precedence over time. Only unnumbered chat calls use [from, to). */
-    turnSummary(sessionId: string, turn: number, from: number, to: number): Promise<CreditSummary & {
-        sessionCredits: number;
-    }>;
+    turnSummary(sessionId: string, turn: number, from: number, to: number): Promise<CreditTurnSummary>;
+    /** Use one source and identical time bounds for summaries and per-call pages. */
+    private visitRange;
+    /** Stable newest-first pages. Keep only a bounded prefix even for a very deep
+     * offset; continue from its final key in another pass when necessary. */
+    details(period: CreditPeriod, offset: number, limit: number, now?: number): Promise<CreditPage>;
     /** Host-local calendar boundaries, Monday-based week, through and including `now`. */
     stats(period: CreditPeriod, now?: number): Promise<CreditStats>;
     remove(sessionId: string): Promise<void>;
 }
+export {};

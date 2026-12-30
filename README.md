@@ -12,11 +12,13 @@ The bundle registers the `kiro` provider route and mounts itself when installed.
 
 This is an independent integration and is not affiliated with or endorsed by AWS or Kiro. Kiro and its logo are Amazon trademarks; see [NOTICE.md](NOTICE.md).
 
-## Local credit usage (0.2.0)
+## Local credit usage (0.2.1)
 
-In **Settings → Kiro → Credit usage**, choose today, this week (Monday onward), or this month, in the Host's local time. Select a day for its totals; breakdowns by model, local account, session and purpose cover the whole selected period. Refresh reads the local ledger, not your plan balance.
+In **Settings → Kiro → Credit usage**, choose today, this week (Monday onward), this month, the last 7 or 30 calendar days including today, or all time. Dates follow the Host's local time. Select a day for its totals; breakdowns by model, account, session and purpose cover the entire period. Refresh reads the local ledger, not your plan balance.
 
-The turn footer shows chat charges. Select it for the session total at query time, including auxiliary tasks. Only Kiro metering frames count: multiple frames in one response are summed, a metered retry counts separately, and a response without metering is not recorded. Auxiliary tasks are separated when the caller supplies a purpose. Numbered turns are preferred; otherwise timestamps use `[start, end)` without padding.
+Expand individual calls for precise credits, available token counts and duration. `≈` marks estimates or legacy counts without provenance; `—` means unavailable. Session links use visible DSH catalog titles, never stored in the ledger. IDE/CLI sign-ins are grouped by source, not individual identity. Use DSH-managed accounts for per-account reporting. Older unassigned entries are never attributed retroactively.
+
+The diamond in the reply toolbar shows chat charges. Select it for exact credits, call count, available token counts and combined request duration, and the session total at query time including auxiliary tasks. Only Kiro metering frames count: multiple frames in one response are summed, a metered retry counts separately, and a response without metering is not recorded. Auxiliary tasks are separated when the caller supplies a purpose. Numbered turns are preferred; otherwise timestamps use `[start, end)` without padding.
 
 The append-only files under `$DSH_HOME/storages/kiro-credits` retain local identifiers, metered credits, times and optional counters, not prompts, responses or credentials. Legacy rows remain readable without migration and cannot reliably identify models, accounts, purposes or distinct requests. Disabling turn display does not stop local recording.
 

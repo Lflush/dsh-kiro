@@ -357,7 +357,9 @@ describe('Kiro request identity and generation options', () => {
 
   it('counts one metered response, not one call per frame, and keeps only attribution facts', async () => {
     const metering = (usage: number) => frame({ ':event-type': 'meteringEvent' }, JSON.stringify({ usage, unit: 'credits' }))
-    respond = () => okResponse(textFrame('hello'), metering(0.25), metering(0.5), metadataFrame({ uncachedInputTokens: 11, outputTokens: 2 }))
+    respond = () => okResponse(textFrame('hello'), metering(0.25), metering(0.5), metadataFrame({
+      uncachedInputTokens: 11, cacheReadInputTokens: 5, cacheWriteInputTokens: 2, outputTokens: 2,
+    }))
     const recordCredits = vi.fn()
     const instance = adapter(connection(), {
       recordCredits,
@@ -368,7 +370,7 @@ describe('Kiro request identity and generation options', () => {
     expect(recordCredits).toHaveBeenCalledOnce()
     expect(recordCredits).toHaveBeenCalledWith('test', 0.75, {
       model: 'claude-opus-5', turn: 7, step: 2, attemptId: 'test:1', accountId: 'local-id',
-      inputTokens: 11, outputTokens: 2, outcome: 'stop', durationMs: expect.any(Number),
+      inputTokens: 18, outputTokens: 2, estimated: false, outcome: 'stop', durationMs: expect.any(Number),
     }, expect.any(Number))
     expect(JSON.stringify(posted)).not.toContain('local-id')
     respond = () => okResponse(textFrame('no meter'))
@@ -405,7 +407,8 @@ describe('Kiro request identity and generation options', () => {
     const chunks: { type: string }[] = []
     const config = connection()
     if (cap !== undefined) config.maxContextWindow = cap
-    const instance = adapter(config)
+    const recordCredits = vi.fn()
+    const instance = adapter(config, { recordCredits })
     expect((await instance.resolveModel('kiro', 'claude-opus-5')).context?.contextWindow).toBe(cap ?? 1_000_000)
     for await (const chunk of instance.stream({
       provider: 'kiro',
@@ -416,5 +419,6 @@ describe('Kiro request identity and generation options', () => {
     }
     const usage = chunks.find(chunk => chunk.type === 'usage')
     expect(usage).toEqual({ type: 'usage', usage: { inputTokens: 25_000, outputTokens: 2 } })
+    expect(recordCredits.mock.calls[0]?.[2]).toMatchObject({ estimated: true, inputTokens: 25_000, outputTokens: 2 })
   })
 })

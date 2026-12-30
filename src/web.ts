@@ -686,9 +686,10 @@ export function registerWebApi(ctx: Context, dependencies: WebDependencies): voi
               sendJson(response, 200, { ok: true, value: usage })
               return
             }
-            if (path === 'credits/stats' && request.method === 'GET') {
+            if ((path === 'credits/stats' || path === 'credits/details') && request.method === 'GET') {
               const period = url.searchParams.get('period') ?? 'today'
-              if (period !== 'today' && period !== 'week' && period !== 'month') {
+              if (period !== 'today' && period !== 'week' && period !== 'month'
+                && period !== '7d' && period !== '30d' && period !== 'all') {
                 sendJson(response, 400, { ok: false, error: 'Invalid credit period' })
                 return
               }
@@ -696,7 +697,24 @@ export function registerWebApi(ctx: Context, dependencies: WebDependencies): voi
                 sendJson(response, 503, { ok: false, error: 'Kiro credit ledger unavailable' })
                 return
               }
-              sendJson(response, 200, { ok: true, value: await dependencies.credits.stats(period) })
+              if (path === 'credits/details') {
+                const integer = (key: string, fallback: number): number => {
+                  const raw = url.searchParams.get(key)
+                  if (raw === null) return fallback
+                  return /^\d+$/u.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : -1
+                }
+                const offset = integer('offset', 0)
+                const limit = integer('limit', 10)
+                const now = Date.now()
+                const to = integer('to', now)
+                if (offset < 0 || limit < 1 || limit > 50 || to < 0 || to > now) {
+                  sendJson(response, 400, { ok: false, error: 'Invalid credit page or cutoff' })
+                  return
+                }
+                sendJson(response, 200, { ok: true, value: await dependencies.credits.details(period, offset, limit, to) })
+              } else {
+                sendJson(response, 200, { ok: true, value: await dependencies.credits.stats(period) })
+              }
               return
             }
             if (path === 'turn-credits' && request.method === 'GET') {

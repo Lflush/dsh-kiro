@@ -645,6 +645,7 @@ export class KiroAdapter extends LlmAdapter {
       selected?.contextWindow ?? connection.defaultContextWindow,
       meter?.add,
       toolNames,
+      meter?.noteEstimate,
     )
     try {
       for await (const chunk of chunks) {

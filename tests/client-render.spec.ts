@@ -23,6 +23,7 @@ function createReact(): Record<string, any> {
 
   const React: Record<string, any> = {
     Fragment: Symbol('Fragment'),
+    useId: () => 'turn-panel-id',
     createElement(type: unknown, props: Record<string, any> | null, ...children: unknown[]): Element {
       const flattened = children.length === 1 ? children[0] : children
       return { type, props: { ...props, ...children.length === 0 ? {} : { children: flattened } } }
@@ -147,13 +148,17 @@ describe('the shipped settings page and composer chip', () => {
     usage?: Record<string, unknown>,
     only: 'settings' | 'stats' | 'quota' | 'turn-credits' = 'settings',
     selected: { provider: string; model: string } = { provider: 'kiro', model: 'claude-opus-5' },
-    turnCredits?: { credits: number; calls: number; sessionCredits?: number },
+    turnCredits?: { credits: number; calls: number; sessionCredits?: number; inputTokens?: number; outputTokens?: number; estimated?: boolean; durationMs?: number },
     turnProps?: Record<string, unknown>,
     options: {
       stats?: (path: string) => unknown
+      statsProps?: { sessionTitles?: ReadonlyMap<string, string>; openSession?: (id: string) => void; currentSessionId?: string }
       locale?: string
       enabled?: boolean
       observer?: unknown
+      catalog?: Record<string, unknown>
+      open?: (id: string) => void
+      close?: () => void
     } = {},
   ): Promise<{
     tree: Element | null
@@ -211,7 +216,7 @@ describe('the shipped settings page and composer chip', () => {
         ? usage
         : path.startsWith('/turn-credits')
           ? turnCredits
-          : path.startsWith('/credits/stats?')
+          : path.startsWith('/credits/stats?') || path.startsWith('/credits/details?')
             ? await options.stats?.(path)
             : payload
       if (value === undefined) {
@@ -243,7 +248,7 @@ describe('the shipped settings page and composer chip', () => {
         inject: (_name: string, use: () => void) => use(),
         register: (options: { name?: string }, render: (props: unknown) => unknown) => {
           if (options.name === 'conversation.input.right') renderQuota = render
-          else if (options.name === 'conversation.chat.turnTail') renderTurnCredits = render
+          else if (options.name === 'conversation.chat.assistant-actions') renderTurnCredits = render
           else if (options.name === 'settings.section') renderSettings = render
         },
       },
@@ -251,6 +256,7 @@ describe('the shipped settings page and composer chip', () => {
     }
     module.apply({
       ...scope,
+      get: (name: string) => name === 'uiWorkspace' && options.open ? { openSession: options.open } : undefined,
       inject: (_names: string[], use: (injected: unknown) => void) => use(scope),
       locale: {
         register: () => undefined,
@@ -268,14 +274,15 @@ describe('the shipped settings page and composer chip', () => {
       ? renderQuota!({ directory })
       : only === 'turn-credits'
         ? renderTurnCredits!(turnProps ?? {})
-        : renderSettings!({})) as Element
+        : renderSettings!({ close: options.close, useSessions: (select: (list: unknown) => unknown) =>
+            select({ byId: options.catalog ?? {}, ids: Object.keys(options.catalog ?? {}) }) })) as Element
     const component = mounted.type as (props: unknown) => unknown
     const rerender = (): Element | null => hooks.render((props: unknown) => {
       const tree = component(props)
       if (only !== 'stats') return tree
       const stats = findAll(tree).find(node => typeof node.type === 'function' && node.type.name === 'KiroCreditStats')
       if (typeof stats?.type !== 'function') throw new Error('Missing KiroCreditStats')
-      return stats.type(stats.props)
+      return stats.type({ ...stats.props, ...options.statsProps })
     }, mounted.props) as Element | null
     let tree = rerender()
     // The status read is a promise, and an effect that reacts to it runs after
@@ -488,6 +495,14 @@ describe('the shipped settings page and composer chip', () => {
     expect(calls.some(call => call.path === '/context')).toBe(false)
   })
 
+  function action(sessionId: string, turn: number, from: number, to?: number) {
+    const tail = { closing: { finalNode: { messageId: 'final' } } }
+    const row = { turn, start: { time: from }, end: to === undefined ? undefined : { time: to },
+      data: { get: (key: string) => key === 'turn-tail' ? tail : undefined } }
+    const timeline = { turnOrder: [turn], turns: new Map([[turn, row]]) }
+    return { sessionId, messageId: 'final', useChat: (select: (snapshot: unknown) => unknown) => select({ timeline }) }
+  }
+
   it('renders each model credit multiplier badge in settings and turn credits on assistant replies', async () => {
     const base = statusPayload([], null)
     base['models'] = {
@@ -514,26 +529,33 @@ describe('the shipped settings page and composer chip', () => {
 
     const turnView = await renderPage(
       statusPayload([], null), undefined, 'turn-credits', undefined,
-      { credits: 1.25, calls: 2, sessionCredits: 10.75 },
-      { sessionId: 'session-abc', turn: { turn: 1, start: { time: 10_000 }, end: { time: 15_000 } } },
+      { credits: 1.25, calls: 2, sessionCredits: 10.75, inputTokens: 150, outputTokens: 48, durationMs: 640, estimated: true },
+      action('session-abc', 1, 10_000, 15_000),
     )
-    expect(textOf(turnView.tree)).toBe('1.25 credits')
-    expect(turnView.tree?.props['title']).toContain('2 model calls')
-    expect(turnView.tree?.props['title']).toContain('Session total as of')
-    expect(turnView.tree?.props['title']).toContain('10.75 credits')
-    expect(turnView.tree?.props['aria-expanded']).toBe(false)
-    turnView.tree?.props['onClick']()
-    expect(textOf(turnView.rerender())).toContain('including auxiliary tasks')
+    expect(textOf(turnView.tree)).toBe('1.25')
+    const button = findButton(turnView.tree!, '1.25')!
+    expect(button.props['title']).toContain('2 model calls')
+    expect(button.props['aria-expanded']).toBe(false)
+    const panel = findAll(turnView.tree).find(node => node.props['popover'] === 'auto')!
+    expect(button.props['popoverTarget']).toBe(panel.props['id'])
+    expect(button.props['popoverTargetAction']).toBe('toggle')
+    panel.props['onToggle']({ newState: 'open' })
+    const details = textOf(turnView.rerender())
+    expect(details).toContain('including auxiliary tasks')
+    expect(details).toContain('10.75 credits')
+    expect(details).toContain('≈150')
+    expect(details).toContain('640 ms')
     expect(turnView.calls.map(call => call.path)).toEqual(['/turn-credits?sessionId=session-abc&turn=1&from=10000&to=15000'])
   })
 
   it('does not query disabled or unfinished turns and hides zero-call results', async () => {
     const status = statusPayload([], null)
-    const props = { sessionId: 'other', turn: { turn: 3, start: { time: 5 }, end: { time: 10 } } }
+    const props = action('other', 3, 5, 10)
     const disabled = await renderPage(status, undefined, 'turn-credits', undefined, undefined, props, { enabled: false })
     const pending = await renderPage(status, undefined, 'turn-credits', undefined, undefined,
-      { sessionId: 'other', turn: { turn: 3, start: { time: 5 } } })
-    for (const view of [disabled, pending]) {
+      action('other', 3, 5))
+    const wrong = await renderPage(status, undefined, 'turn-credits', undefined, undefined, { ...props, messageId: 'not-final' })
+    for (const view of [disabled, pending, wrong]) {
       expect(view.tree).toBeNull()
       expect(view.calls).toEqual([])
     }
@@ -553,15 +575,15 @@ describe('the shipped settings page and composer chip', () => {
     }
     const view = await renderPage(statusPayload([], null), undefined, 'turn-credits', undefined,
       { credits: 0, calls: 1, sessionCredits: 0 },
-      { sessionId: 'a:b', turn: { turn: 0, start: { time: 0 }, end: { time: 1 } } }, { observer: Observer })
+      action('session-0', 0, 0, 1), { observer: Observer })
     notify([{ isIntersecting: false }])
     expect(view.calls).toHaveLength(0)
     notify([{ isIntersecting: true }])
     expect(disconnect).toHaveBeenCalledOnce()
     await new Promise(resolve => setTimeout(resolve, 0))
-    expect(textOf(view.rerender())).toBe('0 credits')
+    expect(textOf(view.rerender())).toBe('0')
     view.rerender()
-    expect(view.calls.map(call => call.path)).toEqual(['/turn-credits?sessionId=a%3Ab&turn=0&from=0&to=1'])
+    expect(view.calls.map(call => call.path)).toEqual(['/turn-credits?sessionId=session-0&turn=0&from=0&to=1'])
   })
 
   function sampleStats(period: string) {
@@ -576,6 +598,18 @@ describe('the shipped settings page and composer chip', () => {
     }
   }
 
+  it('resolves only visible host titles and navigates through the workspace service', async () => {
+    const open = vi.fn(), close = vi.fn()
+    const view = await renderPage(statusPayload([], null), undefined, 'stats', undefined, undefined, undefined, {
+      stats: () => sampleStats('today'), open, close,
+      catalog: { 'session-xyz': { title: 'Real title', retainedBy: { mainView: 1 } } },
+    })
+    findButton(view.tree!, 'Session')!.props['onClick']()
+    findButton(view.rerender()!, 'Current · Real title')!.props['onClick']()
+    expect(close).toHaveBeenCalledOnce()
+    expect(open).toHaveBeenCalledWith('session-xyz')
+  })
+
   it('groups one local snapshot by model, known and unassigned accounts, session and purpose', async () => {
     const status = statusPayload([{ id: 'work', label: 'Work' }, { id: 'private', label: 'Other' }], 'private')
     const { tree, rerender, calls } = await renderPage(status, undefined, 'stats', undefined, undefined, undefined,
@@ -587,16 +621,140 @@ describe('the shipped settings page and composer chip', () => {
     findButton(tree!, 'Account')!.props['onClick']()
     const byAccount = textOf(findAll(rerender()).find(node => node.type === 'tbody'))
     expect(byAccount).toContain('Work')
-    expect(byAccount).toContain('Unknown')
+    expect(byAccount).toContain('Unassigned history')
     expect(byAccount).not.toContain('Other')
     findButton(rerender()!, 'Session')!.props['onClick']()
     expect(textOf(rerender())).toContain('session-xyz')
     findButton(rerender()!, 'Purpose')!.props['onClick']()
     expect(textOf(rerender())).toContain('Chat')
-    expect(textOf(rerender())).toContain('compact')
+    expect(textOf(rerender())).toContain('Context compaction')
     expect(calls.filter(call => call.path.startsWith('/credits/'))).toEqual([
       { path: '/credits/stats?period=today', method: undefined, body: undefined },
     ])
+  })
+
+  it('separates auxiliary spend, localizes purposes and shows only meaningful share bars', async () => {
+    const data = {
+      ...sampleStats('today'), credits: 0.74904, calls: 3, legacyCalls: 0,
+      models: [{ key: 'claude-sonnet-5.6', credits: 0.74904, calls: 3 }],
+      accounts: [{ key: 'source:kiro', credits: 0.74, calls: 1 }, { key: 'source:managed', credits: 0.00904, calls: 2 }],
+      purposes: [{ key: 'chat', credits: 0.74, calls: 1 }, { key: 'session-title', credits: 0.009028, calls: 1 },
+        { key: 'third-party', credits: 0.000012, calls: 1 }],
+    }
+    const { tree, rerender } = await renderPage(statusPayload([], null), undefined, 'stats', undefined, undefined, undefined,
+      { stats: () => data, locale: 'zh-CN' })
+    expect(textOf(tree)).toContain('次均消耗0.25')
+    expect(textOf(tree)).toContain('对话生成 0.74')
+    expect(textOf(tree)).toContain('辅助任务 0.0090')
+    expect(textOf(tree)).toContain('100%')
+    expect(findAll(tree).filter(node => hasClass(node, 'dshk-stats-share'))).toHaveLength(0)
+    findButton(tree!, '账号')!.props['onClick']()
+    expect(textOf(rerender())).toContain('Kiro 本机登录（IDE/CLI）')
+    expect(textOf(rerender())).toContain('DSH 本地登录')
+    findButton(rerender()!, '用途')!.props['onClick']()
+    const breakdown = rerender()
+    expect(textOf(breakdown)).toContain('生成会话标题')
+    expect(textOf(breakdown)).not.toContain('session-title')
+    expect(textOf(breakdown)).toContain('其他辅助任务')
+    expect(textOf(breakdown)).toContain('<0.0001')
+    expect(findAll(breakdown).filter(node => hasClass(node, 'dshk-stats-share'))).toHaveLength(3)
+    expect(findAll(breakdown).find(node => node.props['title'] === '0.009028')).toBeDefined()
+  })
+
+  it('shows available session titles and only links visible sessions; supports rolling periods and all time', async () => {
+    const openSession = vi.fn()
+    const missing = 'session-inaccessible-1234567890'
+    const { tree, rerender, calls } = await renderPage(statusPayload([], null), undefined, 'stats', undefined, undefined, undefined, {
+      stats: path => ({ ...sampleStats(path.split('=')[1]!), sessions: [
+        { key: 'session-xyz', credits: 2.5, calls: 2 }, { key: missing, credits: 0.25, calls: 1 },
+      ] }),
+      statsProps: { openSession, sessionTitles: new Map([['session-xyz', 'Example']]), currentSessionId: 'session-xyz' },
+    })
+    findButton(tree!, 'Session')!.props['onClick']()
+    const sessions = rerender()!
+    findButton(sessions, 'Current · Example')!.props['onClick']()
+    expect(openSession).toHaveBeenCalledWith('session-xyz')
+    expect(textOf(sessions)).toContain('…1234567890')
+    expect(textOf(sessions)).not.toContain(missing)
+    expect(findAll(sessions).find(node => node.props['title'] === missing)?.type).toBe('span')
+    for (const label of ['Last 7 days', 'Last 30 days', 'All time']) {
+      findButton(rerender()!, label)!.props['onClick']()
+      rerender()
+      await new Promise(resolve => setTimeout(resolve, 0))
+      const trend = findAll(rerender()).some(node => hasClass(node, 'dshk-stats-bars'))
+      expect(trend).toBe(label !== 'All time')
+    }
+    expect(calls.filter(call => call.path.startsWith('/credits/')).map(call => call.path)).toEqual([
+      '/credits/stats?period=today', '/credits/stats?period=7d', '/credits/stats?period=30d', '/credits/stats?period=all',
+    ])
+  })
+
+  it('loads call details only on demand and pages with the summary cutoff, including partial legacy records', async () => {
+    const item = { timestamp: 17, model: 'auto', purpose: 'session-title', accountId: 'source:kiro', sessionId: 's',
+      credits: 0.009028, turn: 1, step: 2, inputTokens: 32, outputTokens: 0, durationMs: 380, outcome: 'stop', legacy: false }
+    const openSession = vi.fn()
+    const { tree, rerender, calls } = await renderPage(statusPayload([], null), undefined, 'stats', undefined, undefined, undefined, {
+      locale: 'zh-CN', statsProps: { openSession, sessionTitles: new Map([['s', '示例会话']]) },
+      stats: path => path.startsWith('/credits/stats') ? { ...sampleStats('today'), calls: 11 } : {
+        period: 'today', from: 10, to: 20, total: 11,
+        items: path.includes('offset=10') ? [{ timestamp: 10, credits: 0.1, legacy: true, purpose: '', accountId: '' }]
+          : [{ ...item, estimated: false }, ...Array.from({ length: 9 }, () => item)],
+      },
+    })
+    expect(calls.some(call => call.path.startsWith('/credits/details'))).toBe(false)
+    findButton(tree!, '调用明细')!.props['onClick']()
+    expect(textOf(rerender())).toContain('正在读取调用明细')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    const page = rerender()!
+    const rows = findAll(page).filter(node => node.type === 'details')
+    expect(rows).toHaveLength(10)
+    expect(textOf(rows[0])).not.toContain('≈')
+    expect(textOf(rows[1])).toContain('≈32')
+    expect(textOf(rows[1])).toContain('≈0')
+    expect(textOf(rows[1])).toContain('0.009028')
+    expect(textOf(rows[1])).toContain('380 ms')
+    expect(textOf(rows[1])).toContain('正常结束')
+    findButton(page, '示例会话')!.props['onClick']()
+    expect(openSession).toHaveBeenCalledWith('s')
+    findButton(page, '下一页')!.props['onClick']()
+    rerender()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    const last = rerender()!
+    expect(textOf(last)).toContain('历史未归属')
+    expect(textOf(last)).toContain('输入 Token—')
+    expect(findButton(last, '下一页')?.props['disabled']).toBe(true)
+    findButton(last, '上一页')!.props['onClick']()
+    rerender()
+    expect(calls.filter(call => call.path.startsWith('/credits/details')).map(call => call.path)).toEqual(
+      [0, 10, 0].map(offset => `/credits/details?period=today&offset=${offset}&limit=10&to=20`))
+  })
+
+  it('retries a failed details page and ignores late results after refreshing the snapshot', async () => {
+    let cutoff = 20
+    let pending!: (value: unknown) => void
+    const delayed = new Promise(resolve => { pending = resolve })
+    const details = vi.fn().mockResolvedValueOnce(undefined).mockReturnValueOnce(delayed).mockResolvedValueOnce({
+      period: 'today', to: 45, total: 1, items: [{ timestamp: 44, credits: 1, model: 'fresh-model' }],
+    })
+    const { tree, rerender } = await renderPage(statusPayload([], null), undefined, 'stats', undefined, undefined, undefined, {
+      stats: path => path.startsWith('/credits/stats') ? { ...sampleStats('today'), to: cutoff } : details(),
+    })
+    findButton(tree!, 'Call details')!.props['onClick']()
+    rerender()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(textOf(rerender())).toContain('Could not load call details')
+    findButton(rerender()!, 'Retry')!.props['onClick']()
+    rerender()
+    cutoff = 45
+    findButton(rerender()!, 'Refresh stats')!.props['onClick']()
+    rerender()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    rerender()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    pending({ period: 'today', to: 20, total: 0, items: [] })
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(textOf(rerender())).toContain('fresh-model')
+    expect(details).toHaveBeenCalledTimes(3)
   })
 
   it('switches calendar periods, ignores a late result and keeps zero days in the trend', async () => {

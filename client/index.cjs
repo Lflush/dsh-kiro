@@ -117,28 +117,68 @@ window.__ModuleLoader__.load({
       turnCreditsSingleTitle: 'Kiro credits used in this turn',
       sessionCredits: 'Session total as of {time}: {credits} credits (including auxiliary tasks)',
       showTurnCredits: 'Show credits per turn',
-      showTurnCreditsHint: 'Show chat charges below each reply. Select the amount for the session total, including auxiliary tasks.',
+      showTurnCreditsHint: 'Select the amount in the reply toolbar to see this turn and the session total, including auxiliary tasks.',
+      turnDuration: 'Combined request time',
+      turnChat: 'Chat only',
+      turnOpen: 'Show Kiro usage',
       statsHistoryAccount: 'Past account',
+      statsKiroAccount: 'Local Kiro sign-in (IDE/CLI)',
+      statsManagedAccount: 'Local DSH sign-in',
+      statsUnassigned: 'Unassigned history',
       statsPeriodSummary: 'Period totals',
       statsTitle: 'Credit usage',
       statsHint: 'Local Kiro activity across all accounts. This is not your plan balance.',
-      statsLegacy: 'Some older calls ({calls}) lack attribution. Missing details appear as Unknown.',
+      statsLegacy: 'Some older calls ({calls}) lack attribution or request details.',
       statsPeriod: 'Time range',
       statsToday: 'Today',
       statsWeek: 'This week',
       statsMonth: 'This month',
+      stats7d: 'Last 7 days',
+      stats30d: 'Last 30 days',
+      statsAll: 'All time',
       statsRefresh: 'Refresh stats',
       statsLoading: 'Loading credit usage…',
       statsError: 'Could not load local usage. Refresh stats to try again.',
       statsEmpty: 'No Kiro calls recorded for this period.',
       statsCredits: 'Credits',
       statsCalls: 'Model calls',
+      statsCount: 'Calls',
+      statsAverage: 'Credits / call',
+      statsShare: 'Share',
       statsTrend: 'Daily credits',
       statsGroup: 'Group usage by',
       statsModel: 'Model',
       statsSession: 'Session',
+      statsCurrent: 'Current',
       statsPurpose: 'Purpose',
       statsChat: 'Chat',
+      statsAuxiliary: 'Auxiliary',
+      statsSessionTitle: 'Session title generation',
+      statsCompaction: 'Context compaction',
+      statsTranslation: 'Translation',
+      statsTimeline: 'Timeline report',
+      statsReview: 'Auto review',
+      statsOther: 'Other auxiliary task',
+      statsDetails: 'Call details',
+      statsDetailsLoading: 'Loading calls…',
+      statsDetailsError: 'Could not load call details.',
+      statsDetailsRetry: 'Retry',
+      statsPrevious: 'Previous',
+      statsNext: 'Next',
+      statsTime: 'Recorded at',
+      statsTurn: 'Turn',
+      statsStep: 'Step',
+      statsInput: 'Input tokens',
+      statsOutput: 'Output tokens',
+      statsEstimate: '≈ Estimated tokens',
+      statsDuration: 'Duration',
+      statsOutcome: 'Finish reason',
+      statsStop: 'Completed',
+      statsTools: 'Tool call',
+      statsMaxTokens: 'Token limit',
+      statsAborted: 'Cancelled',
+      statsInterrupted: 'Interrupted',
+      statsFailed: 'Error',
       statsUnknown: 'Unknown',
       statsMore: 'Show more ({count} remaining)',
     }
@@ -244,28 +284,68 @@ window.__ModuleLoader__.load({
       turnCreditsSingleTitle: '本轮消耗的 Kiro 额度',
       sessionCredits: '截至 {time}，本会话累计 {credits} 额度（含辅助任务）',
       showTurnCredits: '显示每轮消耗额度',
-      showTurnCreditsHint: '每轮仅显示对话消耗。点击额度可查看查询时的会话累计，包含辅助任务。',
+      showTurnCreditsHint: '点击回复操作栏的额度，查看本轮对话消耗与会话累计（含辅助任务）。',
+      turnDuration: '请求累计耗时',
+      turnChat: '本轮对话',
+      turnOpen: '查看 Kiro 用量',
       statsHistoryAccount: '历史账号',
+      statsKiroAccount: 'Kiro 本机登录（IDE/CLI）',
+      statsManagedAccount: 'DSH 本地登录',
+      statsUnassigned: '历史未归属',
       statsPeriodSummary: '所选周期汇总',
       statsTitle: '用量统计',
       statsHint: '汇总本机所有账号的 Kiro 调用记录，不代表套餐余额。',
-      statsLegacy: '有 {calls} 次旧版调用缺少部分归属信息，缺失项显示为“未知”。',
+      statsLegacy: '有 {calls} 次旧版调用缺少部分归属或请求信息。',
       statsPeriod: '统计周期',
       statsToday: '今日',
       statsWeek: '本周',
       statsMonth: '本月',
+      stats7d: '近 7 天',
+      stats30d: '近 30 天',
+      statsAll: '全部',
       statsRefresh: '刷新统计',
       statsLoading: '正在读取本地用量…',
       statsError: '无法读取本地用量，请刷新统计后重试。',
       statsEmpty: '此时段暂无 Kiro 调用记录。',
       statsCredits: '消耗额度',
       statsCalls: '模型调用次数',
+      statsCount: '次数',
+      statsAverage: '次均消耗',
+      statsShare: '占比',
       statsTrend: '每日消耗',
       statsGroup: '统计维度',
       statsModel: '模型',
       statsSession: '会话',
+      statsCurrent: '当前',
       statsPurpose: '用途',
-      statsChat: '对话',
+      statsChat: '对话生成',
+      statsAuxiliary: '辅助任务',
+      statsSessionTitle: '生成会话标题',
+      statsCompaction: '上下文压缩',
+      statsTranslation: '翻译',
+      statsTimeline: '时间线报告',
+      statsReview: '自动审查',
+      statsOther: '其他辅助任务',
+      statsDetails: '调用明细',
+      statsDetailsLoading: '正在读取调用明细…',
+      statsDetailsError: '无法读取调用明细。',
+      statsDetailsRetry: '重试',
+      statsPrevious: '上一页',
+      statsNext: '下一页',
+      statsTime: '记录时间',
+      statsTurn: '轮次',
+      statsStep: '步骤',
+      statsInput: '输入 Token',
+      statsOutput: '输出 Token',
+      statsEstimate: '≈ 表示 Token 数为估算值',
+      statsDuration: '请求耗时',
+      statsOutcome: '结束原因',
+      statsStop: '正常结束',
+      statsTools: '调用工具',
+      statsMaxTokens: '达到 Token 上限',
+      statsAborted: '已取消',
+      statsInterrupted: '请求中断',
+      statsFailed: '请求失败',
       statsUnknown: '未知',
       statsMore: '显示更多（剩余 {count} 项）',
     }
@@ -447,10 +527,13 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
 .dshk-list{display:grid;gap:5px}.dshk-model{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border:1px solid #eef0f3;border-radius:9px;background:#fcfcfd;cursor:pointer}.dshk-model:hover{border-color:#c4b5fd;background:#faf8ff}.dshk-model-off{opacity:.68}.dshk-check{width:15px;height:15px;margin:2px 0 0;accent-color:#7c3aed;flex:none}.dshk-model-text{display:grid;min-width:0;gap:2px}.dshk-model-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.dshk-model-name{font-size:13px;font-weight:650}.dshk-rate{display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;background:#ede9fe;color:#6d28d9;font-size:10.5px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.4}.dshk-model-sub{overflow:hidden;color:#6b7280;font-size:10.5px;line-height:15px;text-overflow:ellipsis;white-space:nowrap}
 .dshk-pref{display:flex;align-items:flex-start;gap:9px;margin-top:11px;padding-top:11px;border-top:1px solid #eef0f3;cursor:pointer}.dshk-pref-text{display:grid;gap:2px}.dshk-pref-title{font-size:12.5px;font-weight:650}.dshk-pref-hint{color:#94a3b8;font-size:11px;line-height:1.45}
 .dshk-turn-anchor{position:absolute;width:1px;height:1px;pointer-events:none}
-.dshk-turn-credits{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;padding:3px 0;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;font-variant-numeric:tabular-nums;line-height:1.5;text-align:start;cursor:pointer}
+.dshk-turn-credits{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;padding:3px 5px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.5;cursor:pointer}
+.dshk-turn-credits[aria-expanded=true],.dshk-turn-credits:hover{background:var(--dsw-alias-bg-layer-2)}
+.dshk-turn-info{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(282px,calc(100vw - 24px));max-height:min(320px,45vh);overflow:auto;padding:14px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1.55;text-align:start;white-space:normal;font-variant-numeric:tabular-nums}
+.dshk-turn-info dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:0}.dshk-turn-info dd{margin:0;text-align:end;font-weight:600}.dshk-turn-info dt,.dshk-turn-info p{color:var(--dsw-alias-label-secondary)}.dshk-turn-info p{margin:10px 0 0;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}
 .dshk-turn-credits:hover{color:var(--dsw-alias-label-primary)}.dshk-turn-credits:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .dshk-stats{--ink:var(--dsw-alias-label-primary);--muted:var(--dsw-alias-label-secondary);--line:var(--dsw-alias-border-l1);--accent:var(--dsw-alias-brand-primary);--surface:var(--dsw-alias-bg-layer-1);--wash:var(--dsw-alias-bg-layer-2);display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:0 0 14px;padding:16px;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--ink);font-size:12px;font-variant-numeric:tabular-nums;line-height:1.5}
-.dshk-stats header,.dshk-stats-tools,.dshk-stats-labels{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.dshk-stats header,.dshk-stats-tools,.dshk-stats-labels,.dshk-stats-pages{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .dshk-stats h3,.dshk-stats p{margin:0}.dshk-stats h3{font-size:15px;font-weight:700}.dshk-stats p,.dshk-stats-labels{color:var(--muted)}
 .dshk-stats button{border:0;border-radius:6px;background:transparent;padding:5px 9px;color:var(--muted);font:inherit;cursor:pointer}
 .dshk-stats button:hover{color:var(--ink);background:var(--wash)}.dshk-stats button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.dshk-stats button:disabled{opacity:.55;cursor:progress}
@@ -458,15 +541,30 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
 .dshk-stats-toggle{display:flex;flex-wrap:wrap;gap:2px;padding:3px;border-radius:9px;background:var(--wash);width:fit-content;max-width:100%;box-sizing:border-box}
 .dshk-stats-toggle button{flex:auto}.dshk-stats-toggle button[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px var(--line)}
 .dshk-stats-message{display:grid;justify-items:center;gap:8px;padding:20px 0}.dshk-stats-message progress{height:5px;accent-color:var(--accent)}
-.dshk-stats-summary{display:flex;flex-wrap:wrap;align-items:center;gap:10px 30px;padding:12px 14px;border-radius:10px;background:var(--wash);color:var(--muted)}
-.dshk-stats-summary strong{display:block;color:var(--ink);font-size:21px;font-weight:650;overflow-wrap:anywhere}.dshk-stats-range{margin-inline-start:auto}
+.dshk-stats-range,.dshk-stats-note{font-size:11px;color:var(--muted)}
+.dshk-stats-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr));gap:10px;padding:12px 14px;border-radius:10px;background:var(--wash);color:var(--muted)}
+.dshk-stats-summary strong{display:block;color:var(--ink);font-size:20px;font-weight:650;overflow-wrap:anywhere}
+.dshk-stats-split{grid-column:1/-1;display:flex;gap:5px 18px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line)}.dshk-stats-split b{font-weight:550;color:var(--ink)}
+.dshk-stats{--chart-accent:color-mix(in srgb,var(--dsw-alias-state-success-primary,var(--accent)) 72%,var(--accent))}
 .dshk-stats-bars{display:flex;gap:1px;height:72px;border-bottom:1px solid var(--line);margin:8px 0 4px}
 .dshk-stats-bars button{display:flex;align-items:end;justify-content:center;flex:1;min-width:0;padding:0;border-radius:4px}
 .dshk-stats-bars button[aria-pressed=true]{background:var(--wash);box-shadow:inset 0 -2px var(--accent)}
-.dshk-stats-bars span{width:80%;max-width:36px;border-radius:3px 3px 0 0;background:var(--accent);opacity:.45}.dshk-stats-bars button[aria-pressed=true] span{opacity:1}
+.dshk-stats-bars span{width:80%;max-width:36px;border-radius:3px 3px 0 0;background:var(--chart-accent);opacity:.65}.dshk-stats-bars button[aria-pressed=true] span{opacity:1}
 .dshk-stats-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;text-align:end}.dshk-stats-table :is(th,td){padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;text-align:end}
-.dshk-stats-table :is(th,td):first-child{width:48%;text-align:start;padding-inline-end:8px}.dshk-stats-table th{color:var(--muted);font-weight:500}
-.dshk-stats-share{display:block;height:3px;border-radius:2px;background:var(--accent);margin-top:5px}
+.dshk-stats-table :is(th,td):first-child{width:42%;text-align:start;padding-inline-end:8px}.dshk-stats-table :is(th,td):nth-child(2){width:14%}.dshk-stats-table th{color:var(--muted);font-weight:500}
+.dshk-stats-table td:last-child{font-weight:600}.dshk-stats-track{display:block;height:4px;border-radius:2px;background:var(--wash);margin-top:5px;overflow:hidden}
+.dshk-stats-share{display:block;height:100%;background:var(--chart-accent);border-radius:inherit}
+.dshk-stats-detail-page[aria-busy=true]{min-height:var(--page-height,90px)}.dshk-stats-detail-page:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dshk-stats .dshk-stats-session{display:block;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;padding:0}
+.dshk-stats button.dshk-stats-session{color:var(--accent);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.dshk-stats button.dshk-stats-session:hover{text-decoration-color:currentColor}
+.dshk-stats-call{border-bottom:1px solid var(--line)}.dshk-stats-call summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:9px 2px}
+.dshk-stats-call summary::-webkit-details-marker{display:none}.dshk-stats-call summary:hover{background:var(--wash)}.dshk-stats-call summary:focus-visible{outline:2px solid var(--accent)}
+.dshk-stats-call summary::after{content:'';width:5px;height:5px;border:solid var(--muted);border-width:0 1px 1px 0;transform:rotate(45deg);margin-inline:2px;flex:none}
+.dshk-stats-call[open] summary::after{transform:rotate(225deg)}.dshk-stats-call summary>span{min-width:0;flex:1;overflow-wrap:anywhere}
+.dshk-stats-call summary small{display:block;font-size:11px;color:var(--muted);margin-top:2px}.dshk-stats-call dl{padding:10px 12px;background:var(--wash);border-radius:8px;margin:0 0 8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:5px 10px;overflow-wrap:anywhere}
+.dshk-stats-call :is(dt,dd){margin:0}.dshk-stats-call dt{color:var(--muted)}.dshk-stats-call dd{text-align:end}.dshk-stats-call dd .dshk-stats-session{margin-inline-start:auto;text-align:end}
+.dshk-stats-pages{margin-top:8px;color:var(--muted)}.dshk-stats-pages button:disabled{cursor:default}
 .dshk-error{margin-top:10px;padding:9px 11px;border-radius:9px;background:#fef2f2;color:#b91c1c;font-size:12px;white-space:pre-wrap}
 .dshk-notice{margin-top:10px;padding:9px 11px;border-radius:9px;background:#f0fdf4;color:#15803d;font-size:12px}
 .dshk-empty{padding:18px;text-align:center;color:#9ca3af;font-size:13px}
@@ -547,12 +645,18 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
       syncPreference()
     }
 
+    const regularCredits = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    const smallCredits = new Intl.NumberFormat(undefined, { minimumFractionDigits: 4, maximumFractionDigits: 4 })
+    const exactCredits = new Intl.NumberFormat(undefined, { maximumFractionDigits: 12 })
+
+    function formatExactCredits(value) {
+      return Number.isFinite(value) ? exactCredits.format(value) : '—'
+    }
+
     function formatTurnCredits(value) {
       if (!Number.isFinite(value) || value <= 0) return '0'
-      if (value < 0.01) {
-        return new Intl.NumberFormat(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 6 }).format(value)
-      }
-      return new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
+      if (value < 0.0001) return `<${smallCredits.format(0.0001)}`
+      return (value < 0.01 ? smallCredits : regularCredits).format(value)
     }
 
     // Bound concurrent reads even when a session mounts many completed turns.
@@ -570,11 +674,34 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
       }
     }
 
-    function KiroTurnCredits({ ctx, ns = NS, sessionId, turn }) {
+    // The action slot supplies a message id. Share one index of completed turns
+    // across all actions in a timeline; never copy prompts or scan message text.
+    const turnIndexes = new WeakMap()
+    function closingTurn(snapshot, messageId) {
+      const timeline = snapshot?.timeline
+      if (!timeline || !messageId) return undefined
+      let byMessage = turnIndexes.get(timeline)
+      if (!byMessage) {
+        byMessage = new Map()
+        for (const key of timeline.turnOrder) {
+          const turn = timeline.turns.get(key)
+          if (!turn?.end) continue
+          const id = turn.data?.get('turn-tail')?.closing?.finalNode?.messageId
+          if (id) byMessage.set(id, turn)
+        }
+        turnIndexes.set(timeline, byMessage)
+      }
+      return byMessage.get(messageId)
+    }
+
+    function KiroTurnCredits({ ctx, ns = NS, sessionId, messageId, useChat }) {
       const t = useMemo(() => translator(ctx, ns), [ctx, ns])
       const enabled = useShowTurnCredits()
+      const turn = useChat(snapshot => enabled ? closingTurn(snapshot, messageId) : undefined)
       const [result, setResult] = useState(undefined)
       const anchor = React.useRef(null)
+      const panel = React.useRef(null)
+      const panelId = React.useId()
       const [expanded, setExpanded] = useState(false)
       const from = turn?.start?.time
       const to = turn?.end?.time
@@ -584,6 +711,7 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
         : ''
 
       useEffect(() => {
+        setExpanded(false)
         if (!query) {
           setResult(undefined)
           return
@@ -620,6 +748,21 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
         }
       }, [query])
 
+      useEffect(() => {
+        const box = panel.current
+        if (!expanded || !box) return
+        const view = box.ownerDocument.defaultView
+        const dismiss = event => {
+          if (event.target !== box && box.matches(':popover-open')) box.hidePopover()
+        }
+        view.addEventListener('resize', dismiss)
+        view.addEventListener('scroll', dismiss, true)
+        return () => {
+          view.removeEventListener('resize', dismiss)
+          view.removeEventListener('scroll', dismiss, true)
+        }
+      }, [expanded, query])
+
       if (!query) return null
       if (result?.query !== query) {
         return React.createElement('span', { ref: anchor, className: 'dshk-turn-anchor', 'aria-hidden': true })
@@ -629,14 +772,40 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
       const cost = summary.calls > 1
         ? t('turnCreditsTitle').replace('{calls}', String(summary.calls))
         : t('turnCreditsSingleTitle')
-      const title = Number.isFinite(summary.sessionCredits)
-        ? `${cost}\n${t('sessionCredits').replace('{time}', formatDate(result.time)).replace('{credits}', formatTurnCredits(summary.sessionCredits))}`
-        : cost
-      const label = `${formatTurnCredits(summary.credits)} ${t('turnCredits')}`
-      return React.createElement('button', {
-        type: 'button', className: 'dshk-turn-credits', title, 'aria-label': `${label} · ${title}`,
-        'aria-expanded': expanded, onClick: () => setExpanded(!expanded),
-      }, label, expanded ? React.createElement('span', null, title) : null)
+      const session = Number.isFinite(summary.sessionCredits)
+        ? t('sessionCredits').replace('{time}', formatDate(result.time)).replace('{credits}', formatTurnCredits(summary.sessionCredits))
+        : ''
+      const label = formatTurnCredits(summary.credits)
+      const precise = `${formatExactCredits(summary.credits)} ${t('turnCredits')}`
+      const metrics = [['turnChat', precise], ['statsCalls', formatAmount(summary.calls)]]
+      for (const [key, value] of [['statsInput', summary.inputTokens], ['statsOutput', summary.outputTokens]]) {
+        if (Number.isFinite(value)) metrics.push([key, `${summary.estimated === false ? '' : '≈'}${formatAmount(value)}`])
+      }
+      if (Number.isFinite(summary.durationMs)) metrics.push(['turnDuration', `${formatAmount(summary.durationMs)} ms`])
+      function placePanel(event) {
+        const box = panel.current
+        if (!box) return
+        const rect = event.currentTarget.getBoundingClientRect()
+        const view = box.ownerDocument.defaultView
+        const above = rect.top > view.innerHeight / 2
+        box.style.left = `${Math.max(12, Math.min(rect.left, view.innerWidth - 294))}px`
+        box.style.top = above ? 'auto' : `${rect.bottom + 6}px`
+        box.style.bottom = above ? `${view.innerHeight - rect.top + 6}px` : 'auto'
+      }
+      return React.createElement(React.Fragment, null,
+        React.createElement('button', {
+          type: 'button', className: 'dshk-turn-credits', title: `${cost} · ${precise}`,
+          'aria-label': `${t('turnOpen')} · ${precise}`, 'aria-expanded': expanded,
+          'data-action-ongoing': expanded ? '' : undefined, onClick: placePanel,
+          popoverTarget: panelId, popoverTargetAction: 'toggle',
+        }, React.createElement('svg', { viewBox: '0 0 16 16', width: 14, height: 14, fill: 'none',
+          stroke: 'currentColor', strokeWidth: 1.35, 'aria-hidden': true },
+          React.createElement('path', { d: 'M8 1.5 14.5 8 8 14.5 1.5 8Z M8 5.5 10.5 8 8 10.5 5.5 8Z' })), label),
+        React.createElement('div', { id: panelId, className: 'dshk-turn-info', popover: 'auto', ref: panel,
+          role: 'group', 'aria-label': cost, onToggle: event => setExpanded(event.newState === 'open') },
+          expanded && React.createElement('dl', null, metrics.map(([key, value]) => React.createElement(React.Fragment, { key },
+            React.createElement('dt', null, t(key)), React.createElement('dd', null, value)))),
+          expanded && session && React.createElement('p', null, session)))
     }
 
     function KiroLogo() {
@@ -767,9 +936,26 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
       label)
     }
 
-    const statsPeriods = { today: 'statsToday', week: 'statsWeek', month: 'statsMonth' }
+    const statsPeriods = { today: 'statsToday', week: 'statsWeek', month: 'statsMonth', '7d': 'stats7d', '30d': 'stats30d', all: 'statsAll' }
     const statsGroups = { models: 'statsModel', accounts: 'account', sessions: 'statsSession', purposes: 'statsPurpose' }
     const statsPageSize = 8
+    const callsPerPage = 10
+    const statsPurposes = new Map([
+      ['chat', 'statsChat'], ['session-title', 'statsSessionTitle'], ['compact', 'statsCompaction'],
+      ['compaction', 'statsCompaction'], ['translation', 'statsTranslation'], ['timeline-report', 'statsTimeline'],
+      ['auto-review', 'statsReview'],
+    ])
+    const statsOutcomes = new Map([
+      ['stop', 'statsStop'], ['completed', 'statsStop'], ['tool-calls', 'statsTools'], ['max-tokens', 'statsMaxTokens'],
+      ['aborted', 'statsAborted'], ['interrupted', 'statsInterrupted'], ['error', 'statsFailed'],
+    ])
+    const statsPercent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 })
+    const statsTime = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+
+    function statsCredit(value) {
+      const exact = formatExactCredits(value)
+      return React.createElement('span', { title: exact, 'aria-label': exact }, formatTurnCredits(value))
+    }
 
     function statsToggle(t, label, options, current, select) {
       return React.createElement('div', {
@@ -793,7 +979,7 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
         React.createElement('div', { className: 'dshk-stats-bars' }, days.map(day => {
           const label = detail(day)
           return React.createElement('button', {
-            type: 'button', key: day.key, 'aria-label': label, title: label, 'aria-pressed': current === day,
+            type: 'button', key: day.key, 'aria-label': label, title: `${day.key} · ${t('statsCredits')}: ${formatExactCredits(day.credits)}`, 'aria-pressed': current === day,
             tabIndex: current === day ? 0 : -1,
             onKeyDown: event => {
               const target = event.currentTarget
@@ -813,47 +999,130 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
     }
 
     function creditAccountLabel(t, accounts, id) {
+      if (!id) return t('statsUnassigned')
+      if (id === 'source:kiro') return t('statsKiroAccount')
+      if (id === 'source:managed') return t('statsManagedAccount')
       const account = accounts.find(item => item.id === id)
       if (account && !accounts.some(other => other.id !== id && other.label === account.label)) return account.label
       return `${account?.label || t('statsHistoryAccount')} · ${id.slice(-6)}`
     }
 
-    function statsTable(t, data, group, accounts, limit) {
+    function statsSession({ t, sessionTitles, openSession, currentSessionId }, id) {
+      if (!id) return t('statsUnknown')
+      const title = sessionTitles?.get(id)?.trim()
+      const label = title || (id.length > 16 ? `…${id.slice(-10)}` : id)
+      const props = { className: 'dshk-stats-session', title: title ? `${title}\n${id}` : id }
+      const text = id === currentSessionId ? `${t('statsCurrent')} · ${label}` : label
+      return title && typeof openSession === 'function'
+        ? React.createElement('button', { ...props, type: 'button', onClick: () => openSession(id) }, text)
+        : React.createElement('span', props, text)
+    }
+
+    function statsPurpose(t, key) {
+      if (!key) return t('statsUnassigned')
+      return React.createElement('span', { title: key }, t(statsPurposes.get(key) ?? 'statsOther'))
+    }
+
+    function statsTable(context, data, group, limit) {
+      const { t, accounts } = context
       const rowLabel = key => {
-        if (!key) return t('statsUnknown')
         if (group === 'accounts') return creditAccountLabel(t, accounts, key)
-        if (group === 'purposes' && key === 'chat') return t('statsChat')
-        return key
+        if (group === 'purposes') return statsPurpose(t, key)
+        if (group === 'sessions') return statsSession(context, key)
+        return key || t('statsUnknown')
       }
       return React.createElement('table', { className: 'dshk-stats-table' },
         React.createElement('thead', null, React.createElement('tr', null,
-          [statsGroups[group], 'statsCalls', 'statsCredits'].map(key =>
+          [statsGroups[group], 'statsCount', 'statsShare', 'statsCredits'].map(key =>
             React.createElement('th', { key, scope: 'col' }, t(key))))),
-        React.createElement('tbody', null, data[group].slice(0, limit).map(row =>
-          React.createElement('tr', { key: row.key },
+        React.createElement('tbody', null, data[group].slice(0, limit).map(row => {
+          const share = data.credits > 0 ? Math.min(1, row.credits / data.credits) : 0
+          const percent = share > 0 && share < 0.001 ? `<${statsPercent.format(0.001)}` : statsPercent.format(share)
+          return React.createElement('tr', { key: row.key },
             React.createElement('td', null, rowLabel(row.key),
-              data.credits > 0 && React.createElement('span', {
-                className: 'dshk-stats-share', 'aria-hidden': true,
-                style: { width: `${Math.min(100, 100 * row.credits / data.credits)}%` },
-              })),
+              data.credits > 0 && data[group].length > 1 && React.createElement('span', { className: 'dshk-stats-track', 'aria-hidden': true },
+                React.createElement('span', { className: 'dshk-stats-share', style: { width: `${100 * share}%` } }))),
             React.createElement('td', null, formatAmount(row.calls)),
-            React.createElement('td', null, formatTurnCredits(row.credits))))))
+            React.createElement('td', null, data.credits > 0 ? percent : '—'),
+            React.createElement('td', null, statsCredit(row.credits)))
+        })))
     }
 
-    function KiroCreditStats({ t, accounts }) {
-      // Refresh is explicit. Switching breakdowns uses the same snapshot and never
-      // scans the ledger again or requests an account's online quota.
+    function statsSummary(t, data) {
+      const costs = new Map([['statsChat', 0], ['statsAuxiliary', 0]])
+      for (const row of data.purposes) {
+        // Missing legacy purposes belong to neither chat nor auxiliary activity.
+        const key = !row.key ? 'statsUnassigned' : row.key === 'chat' ? 'statsChat' : 'statsAuxiliary'
+        costs.set(key, (costs.get(key) ?? 0) + row.credits)
+      }
+      const metric = (label, value) => React.createElement('div', null, t(label), React.createElement('strong', null, value))
+      return React.createElement('div', { className: 'dshk-stats-summary' },
+        metric('statsCredits', statsCredit(data.credits)), metric('statsCalls', formatAmount(data.calls)),
+        metric('statsAverage', statsCredit(data.credits / data.calls)),
+        React.createElement('div', { className: 'dshk-stats-split' }, Array.from(costs, ([label, value]) =>
+          React.createElement('span', { key: label }, `${t(label)} `, React.createElement('b', null, statsCredit(value))))))
+    }
+
+    function statsCall(context, item, key) {
+      const { t, accounts } = context
+      const time = new Date(item.timestamp)
+      const estimated = item.estimated !== false
+      const tokens = value => Number.isFinite(value) ? `${estimated ? '≈' : ''}${formatAmount(value)}` : undefined
+      const when = Number.isFinite(time.getTime()) ? time.toLocaleString() : '—'
+      const outcome = statsOutcomes.get(item.outcome)
+      const fields = [
+        ['statsTime', when], ['statsCredits', formatExactCredits(item.credits)],
+        ['account', creditAccountLabel(t, accounts, item.accountId)], ['statsSession', statsSession(context, item.sessionId)],
+        ['statsTurn', item.turn], ['statsStep', item.step],
+        ['statsInput', tokens(item.inputTokens)], ['statsOutput', tokens(item.outputTokens)],
+        ['statsDuration', Number.isFinite(item.durationMs) ? `${formatAmount(item.durationMs)} ms` : undefined],
+        ['statsOutcome', outcome ? t(outcome) : undefined],
+      ]
+      return React.createElement('details', { key, className: 'dshk-stats-call' },
+        React.createElement('summary', null,
+          React.createElement('span', null, item.model || t('statsUnknown'),
+            React.createElement('small', null, when, ' · ', statsPurpose(t, item.purpose))),
+          React.createElement('strong', null, statsCredit(item.credits))),
+        React.createElement('dl', null, fields.map(([name, value]) =>
+          React.createElement(React.Fragment, { key: name }, React.createElement('dt', null, t(name)), React.createElement('dd', null, value ?? '—')))),
+        estimated && (Number.isFinite(item.inputTokens) || Number.isFinite(item.outputTokens)) &&
+          React.createElement('p', { className: 'dshk-stats-note' }, t('statsEstimate')))
+    }
+
+    function statsDetails(context, page, offset, navigate, retry) {
+      const { t } = context
+      if (!page?.value) return React.createElement('div', { role: 'status', className: 'dshk-stats-message' },
+        !page && React.createElement('progress', { 'aria-label': t('statsDetailsLoading') }),
+        React.createElement('p', { className: page ? 'dshk-stats-error' : undefined }, t(page ? 'statsDetailsError' : 'statsDetailsLoading')),
+        page && React.createElement('button', { type: 'button', className: 'dshk-stats-action', onClick: retry }, t('statsDetailsRetry')))
+      const { total, items } = page.value
+      const end = offset + items.length
+      return React.createElement('div', null,
+        items.length === 0 && React.createElement('p', null, t('statsEmpty')),
+        items.map((item, index) => statsCall(context, item, offset + index)),
+        (offset > 0 || total > callsPerPage) && React.createElement('div', { className: 'dshk-stats-pages' },
+          React.createElement('button', { type: 'button', disabled: offset === 0, onClick: () => navigate(Math.max(0, offset - callsPerPage)) }, t('statsPrevious')),
+          React.createElement('span', { role: 'status' }, items.length ? `${offset + 1}–${end} / ${formatAmount(total)}` : '—'),
+          React.createElement('button', { type: 'button', disabled: end >= total || !items.length, onClick: () => navigate(offset + callsPerPage) }, t('statsNext'))))
+    }
+
+    function KiroCreditStats(context) {
+      const { t } = context
+      // Local aggregates share a snapshot. Only the details view requests a page.
       const [query, setQuery] = useState({ period: 'today' })
       const [result, setResult] = useState(undefined)
       const [group, setGroup] = useState('models')
       const [limit, setLimit] = useState(statsPageSize)
       const [day, setDay] = useState('')
+      const [page, setPage] = useState({ offset: 0 })
+      const detailList = React.useRef(null)
+      const [details, setDetails] = useState(undefined)
       useEffect(() => {
         const controller = new AbortController()
         const { signal } = controller
         void api(`/credits/stats?period=${query.period}`, { signal, cache: 'no-store' }).then(data => {
           if (signal.aborted) return
-          const valid = data?.period === query.period && Number.isFinite(data.calls) && Number.isFinite(data.credits)
+          const valid = data?.period === query.period && Number.isFinite(data.calls) && Number.isFinite(data.credits) && Number.isFinite(data.to)
             && ['days', ...Object.keys(statsGroups)].every(key => Array.isArray(data[key]))
           setResult({ query, data: valid ? data : undefined })
         }).catch(() => { if (!signal.aborted) setResult({ query }) })
@@ -862,46 +1131,95 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
 
       const loading = result?.query !== query
       const data = loading ? undefined : result.data
+      const detailData = group === 'details' && data?.calls > 0 ? data : undefined
+      useEffect(() => {
+        if (!detailData) return
+        const controller = new AbortController()
+        const { signal } = controller
+        const { period, to } = detailData
+        const path = `/credits/details?period=${period}&offset=${page.offset}&limit=${callsPerPage}&to=${to}`
+        void api(path, { signal, cache: 'no-store' }).then(value => {
+          if (signal.aborted) return
+          const valid = value?.period === period && value.to === to && Number.isSafeInteger(value.total)
+            && Array.isArray(value.items) && value.items.length <= callsPerPage
+          setDetails({ page, value: valid ? value : undefined })
+        }).catch(() => { if (!signal.aborted) setDetails({ page }) })
+        return () => controller.abort()
+      }, [detailData, page])
+      const navigate = offset => setPage({ offset })
+      const changePage = offset => {
+        const list = detailList.current
+        if (list) {
+          list.style.setProperty('--page-height', `${list.offsetHeight}px`)
+          list.focus({ preventScroll: true })
+          list.scrollIntoView({ block: 'nearest' })
+        }
+        navigate(offset)
+      }
       const choosePeriod = period => {
         setLimit(statsPageSize)
         setDay('')
+        navigate(0)
         setQuery({ period })
       }
-      const chooseGroup = value => { setLimit(statsPageSize); setGroup(value) }
-      const days = data?.days ?? []
-      const range = days.length > 1 ? `${days[0].key} – ${days[days.length - 1].key}` : days[0]?.key
+      const chooseGroup = value => { setLimit(statsPageSize); navigate(0); setGroup(value) }
+      const days = query.period === 'all' ? [] : data?.days ?? []
+      const range = days.length > 1 ? `${days[0].key} – ${days[days.length - 1].key}` : days[0]?.key || t(statsPeriods[query.period])
       return React.createElement('section', { className: 'dshk-stats', 'aria-label': t('statsTitle') },
         React.createElement('header', null,
           React.createElement('h3', null, t('statsTitle')),
           React.createElement('div', { className: 'dshk-stats-tools' },
-            statsToggle(t, 'statsPeriod', statsPeriods, query.period, choosePeriod),
+            data && React.createElement('span', { className: 'dshk-stats-range' }, `${range} · ${t('updated')} ${statsTime.format(data.to)}`),
             React.createElement('button', {
-              type: 'button', className: 'dshk-stats-action', disabled: loading, onClick: () => setQuery({ ...query }),
+              type: 'button', className: 'dshk-stats-action', disabled: loading, onClick: () => choosePeriod(query.period),
             }, t('statsRefresh')))),
-        React.createElement('p', null, t('statsHint')),
+        statsToggle(t, 'statsPeriod', statsPeriods, query.period, choosePeriod),
         !data || data.calls === 0
           ? React.createElement('div', { className: 'dshk-stats-message', role: 'status' },
               loading && React.createElement('progress', { 'aria-label': t('statsLoading') }),
               React.createElement('p', { className: !loading && !data ? 'dshk-stats-error' : undefined },
                 t(loading ? 'statsLoading' : data ? 'statsEmpty' : 'statsError')))
           : React.createElement(React.Fragment, null,
-              React.createElement('div', { className: 'dshk-stats-summary' },
-                React.createElement('div', null, t('statsCredits'), React.createElement('strong', null, formatTurnCredits(data.credits))),
-                React.createElement('div', null, t('statsCalls'), React.createElement('strong', null, formatAmount(data.calls))),
-                React.createElement('span', { className: 'dshk-stats-range' }, range)),
+              statsSummary(t, data),
               statsTrend(t, days, day, setDay),
               days.length > 1 && React.createElement('strong', null, t('statsPeriodSummary')),
-              statsToggle(t, 'statsGroup', statsGroups, group, chooseGroup),
-              statsTable(t, data, group, accounts, limit),
-              data[group].length > limit && React.createElement('button', {
+              statsToggle(t, 'statsGroup', { ...statsGroups, details: 'statsDetails' }, group, chooseGroup),
+              group === 'details'
+                ? React.createElement('div', { ref: detailList, className: 'dshk-stats-detail-page', tabIndex: -1,
+                    'aria-label': t('statsDetails'), role: 'region', 'aria-busy': details?.page !== page },
+                    statsDetails(context, details?.page === page ? details : undefined, page.offset, changePage, () => changePage(page.offset)))
+                : statsTable(context, data, group, limit),
+              group !== 'details' && data[group].length > limit && React.createElement('button', {
                 className: 'dshk-stats-action', type: 'button', onClick: () => setLimit(limit + statsPageSize),
               }, t('statsMore').replace('{count}', formatAmount(data[group].length - limit))),
-              data.legacyCalls > 0 && React.createElement('p', null,
-                t('statsLegacy').replace('{calls}', formatAmount(data.legacyCalls)))))
+              data.legacyCalls > 0 && React.createElement('p', { className: 'dshk-stats-note' },
+                t('statsLegacy').replace('{calls}', formatAmount(data.legacyCalls)))),
+        React.createElement('p', { className: 'dshk-stats-note' }, t('statsHint')))
     }
 
-    function KiroSettings({ ctx, ns = NS }) {
+    function KiroSettings({ ctx, ns = NS, useSessions, close }) {
       const t = useMemo(() => translator(ctx, ns), [ctx, ns])
+      // Resolve titles from the host's visible catalog only. No transcript, title
+      // or workspace path is copied into the credit log or requested separately.
+      const rows = useSessions?.(state => state.byId)
+      const ids = useSessions?.(state => state.ids)
+      const { sessionTitles, currentSessionId } = useMemo(() => {
+        const sessionTitles = new Map()
+        let currentSessionId
+        for (const id of ids ?? []) {
+          const row = rows?.[id]
+          if (row?.retainedBy?.mainView > 0) currentSessionId = id
+          const title = row?.title?.trim()
+          if (title && title !== id) sessionTitles.set(id, title)
+        }
+        return { sessionTitles, currentSessionId }
+      }, [ids, rows])
+      const navigation = ctx.get?.('uiWorkspace')
+      const openSession = typeof navigation?.openSession === 'function' ? id => {
+        if (!sessionTitles.has(id)) return
+        close?.()
+        navigation.openSession(id)
+      } : undefined
       const [status, setStatus] = useState(undefined)
       const [busy, setBusy] = useState('')
       const [error, setError] = useState('')
@@ -1439,7 +1757,7 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
           notice && React.createElement('div', { className: 'dshk-notice', role: 'status' }, notice),
           usageError && React.createElement('div', { className: 'dshk-error' }, usageError),
           error && React.createElement('div', { className: 'dshk-error' }, error)),
-        React.createElement(KiroCreditStats, { t, accounts: accountList }),
+        React.createElement(KiroCreditStats, { t, accounts: accountList, sessionTitles, currentSessionId, openSession }),
         React.createElement('section', { className: 'dshk-card' },
           React.createElement('div', { className: 'dshk-head' },
             React.createElement('div', null,
@@ -1546,9 +1864,9 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
           id: 'kiro',
           order: 12,
           label: () => 'Kiro',
-        }, () => React.createElement(KiroSettings, { ctx, ns: activeNs })))
-        ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({
-          name: 'conversation.chat.turnTail',
+        }, props => React.createElement(KiroSettings, { ...props, ctx, ns: activeNs })))
+        ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({
+          name: 'conversation.chat.assistant-actions',
           id: 'kiro-turn-credits',
           order: 120,
         }, (props) => React.createElement(KiroTurnCredits, { ...props, ctx, ns: activeNs })))

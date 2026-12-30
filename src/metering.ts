@@ -76,9 +76,14 @@ export class CallMeter {
     this.total = (this.total ?? 0) + credits
   }
 
+  readonly noteEstimate = (estimated: boolean): void => {
+    this.details.estimated = estimated
+  }
+
   observe(chunk: StreamChunk): void {
     if (chunk.type === 'usage') {
-      this.details.inputTokens = chunk.usage.inputTokens
+      // DSH separates cache reads/writes from uncached prompt tokens.
+      this.details.inputTokens = chunk.usage.inputTokens + (chunk.usage.cacheReadTokens ?? 0) + (chunk.usage.cacheWriteTokens ?? 0)
       this.details.outputTokens = chunk.usage.outputTokens
     }
     if (chunk.type === 'finish') this.details.outcome = chunk.reason.kind

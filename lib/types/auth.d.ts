@@ -39,6 +39,8 @@ export interface TokenSourceOptions {
 }
 export interface DirectoryTokenSourceOptions extends Omit<TokenSourceOptions, 'cacheDir' | 'persistRefresh'> {
     writableDirectories?: readonly string[];
+    /** Explicit local source labels for single-file sign-ins without a store account. */
+    creditSources?: ReadonlyMap<string, 'source:kiro' | 'source:managed'>;
 }
 /**
  * Normalize any credential record's recorded method into the vocabulary this

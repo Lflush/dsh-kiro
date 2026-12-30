@@ -12,12 +12,20 @@ The bundle registers the `kiro` provider route and mounts itself when installed.
 
 This is an independent integration and is not affiliated with or endorsed by AWS or Kiro. Kiro and its logo are Amazon trademarks; see [NOTICE.md](NOTICE.md).
 
+## Local credit usage (0.2.0)
+
+In **Settings → Kiro → Credit usage**, choose today, this week (Monday onward), or this month, in the Host's local time. Select a day for its totals; breakdowns by model, local account, session and purpose cover the whole selected period. Refresh reads the local ledger, not your plan balance.
+
+The turn footer shows chat charges. Select it for the session total at query time, including auxiliary tasks. Only Kiro metering frames count: multiple frames in one response are summed, a metered retry counts separately, and a response without metering is not recorded. Auxiliary tasks are separated when the caller supplies a purpose. Numbered turns are preferred; otherwise timestamps use `[start, end)` without padding.
+
+The append-only files under `$DSH_HOME/storages/kiro-credits` retain local identifiers, metered credits, times and optional counters, not prompts, responses or credentials. Legacy rows remain readable without migration and cannot reliably identify models, accounts, purposes or distinct requests. Disabling turn display does not stop local recording.
+
 ## Install
 
 This fork targets DSH 0.3 (from 0.3.0-rc.2) and 0.4 (from 0.4.0-rc.2). Pin a tested commit instead of a moving branch for reproducible installs.
 
 ```sh
-dsh plugin --profile web add github:Lflush/dsh-kiro#feat/dsh-0.4.0
+dsh plugin --profile web add github:Lflush/dsh-kiro#feat/credit-ledger
 dsh --profile web
 ```
 
@@ -25,7 +33,7 @@ From a DeepSeek Harness source checkout, use its launcher:
 
 ```sh
 cd ~/deepseek-harness
-pnpm dsh plugin --profile web add github:Lflush/dsh-kiro#feat/dsh-0.4.0
+pnpm dsh plugin --profile web add github:Lflush/dsh-kiro#feat/credit-ledger
 pnpm dsh --profile web
 ```
 

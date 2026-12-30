@@ -21,7 +21,7 @@ import type { KiroCatalogModel, KiroConnectionOptions } from './adapter.ts';
 export { contextCapacity, DEFAULT_CONTEXT_WINDOW, DEFAULT_STREAM_IDLE_TIMEOUT_MS, KiroAdapter, httpErrorCode, rateMultiplierLabel, } from './adapter.ts';
 export type { KiroAdapterOptions, KiroCatalogModel, KiroConnectionOptions } from './adapter.ts';
 export { KiroCreditLedger } from './credits.ts';
-export type { CreditSummary } from './credits.ts';
+export type { CreditSummary, CreditDetails, CreditStats, CreditBucket, CreditPeriod } from './credits.ts';
 export { clearTokenCache, DEFAULT_REGION, kiroAuthMethod, kiroCredentialDirectory, resolveToken, resolveTokenFromDirectories, resolveTokenFromStore, } from './auth.ts';
 export { defaultAccountLabel, KIRO_ACCOUNTS_FILE, KIRO_LEGACY_TOKEN_FILE, KiroAccountStore, MAX_KIRO_ACCOUNTS, } from './accounts.ts';
 export type { CapturedKiroAccount, KiroAccountSummary, KiroAccountsDocument, KiroAccountsSnapshot, KiroAccountUpsert, KiroStoredAccount, } from './accounts.ts';

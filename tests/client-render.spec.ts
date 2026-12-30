@@ -41,15 +41,21 @@ function createReact(): Record<string, any> {
     useCallback(callback: unknown, deps: unknown[]): unknown {
       return React['useMemo'](() => callback, deps)
     },
+    useRef(initial: unknown): unknown {
+      return React['useMemo'](() => ({ current: initial }), [])
+    },
     useSyncExternalStore(_subscribe: unknown, getSnapshot: () => unknown): unknown {
       return getSnapshot()
     },
     useEffect(effect: () => void, deps: unknown[]): void {
       const index = state.index++
-      const previous = state.slots[index] as { deps: unknown[] } | undefined
+      const previous = state.slots[index] as { deps: unknown[]; cleanup?: () => void } | undefined
       if (previous === undefined || !same(previous.deps, deps)) {
         state.slots[index] = { deps }
-        state.effects.push(effect)
+        state.effects.push(() => {
+          previous?.cleanup?.()
+          state.slots[index].cleanup = effect()
+        })
       }
     },
   }
@@ -60,6 +66,7 @@ function createReact(): Record<string, any> {
       state.index = 0
       state.effects = []
       const tree = component(props) as Element
+      if (tree?.props?.['ref']) tree.props['ref'].current = tree
       const scheduled = state.effects
       state.effects = []
       for (const effect of scheduled) effect()
@@ -138,10 +145,16 @@ describe('the shipped settings page and composer chip', () => {
   async function renderPage(
     payload: Record<string, unknown>,
     usage?: Record<string, unknown>,
-    only: 'settings' | 'quota' | 'turn-credits' = 'settings',
+    only: 'settings' | 'stats' | 'quota' | 'turn-credits' = 'settings',
     selected: { provider: string; model: string } = { provider: 'kiro', model: 'claude-opus-5' },
-    turnCredits?: { credits: number; calls: number },
+    turnCredits?: { credits: number; calls: number; sessionCredits?: number },
     turnProps?: Record<string, unknown>,
+    options: {
+      stats?: (path: string) => unknown
+      locale?: string
+      enabled?: boolean
+      observer?: unknown
+    } = {},
   ): Promise<{
     tree: Element | null
     rerender: () => Element | null
@@ -165,6 +178,8 @@ describe('the shipped settings page and composer chip', () => {
     let registration: any
     const win: any = {
       __ModuleLoader__: { load: (definition: unknown) => { registration = definition } },
+      IntersectionObserver: options.observer,
+      localStorage: { getItem: () => String(options.enabled !== false) },
       setInterval: () => 0,
       clearInterval: () => undefined,
       setTimeout: (callback: () => void) => { callback(); return 0 },
@@ -185,18 +200,20 @@ describe('the shipped settings page and composer chip', () => {
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
     }
-    ;(globalThis as any).fetch = async (url: string, options?: { method?: string; body?: string }) => {
+    ;(globalThis as any).fetch = async (url: string, init?: { method?: string; body?: string }) => {
       const path = String(url).replace('/kiro/api', '')
       calls.push({
         path,
-        method: options?.method,
-        body: options?.body === undefined ? undefined : JSON.parse(options.body),
+        method: init?.method,
+        body: init?.body === undefined ? undefined : JSON.parse(init.body),
       })
       const value = path.startsWith('/usage')
         ? usage
         : path.startsWith('/turn-credits')
           ? turnCredits
-          : payload
+          : path.startsWith('/credits/stats?')
+            ? await options.stats?.(path)
+            : payload
       if (value === undefined) {
         return { ok: false, status: 500, json: async () => ({ ok: false, error: 'no ' + path }) }
       }
@@ -226,7 +243,7 @@ describe('the shipped settings page and composer chip', () => {
         inject: (_name: string, use: () => void) => use(),
         register: (options: { name?: string }, render: (props: unknown) => unknown) => {
           if (options.name === 'conversation.input.right') renderQuota = render
-          else if (options.name === 'conversation.chat.assistant-actions') renderTurnCredits = render
+          else if (options.name === 'conversation.chat.turnTail') renderTurnCredits = render
           else if (options.name === 'settings.section') renderSettings = render
         },
       },
@@ -238,22 +255,28 @@ describe('the shipped settings page and composer chip', () => {
       locale: {
         register: () => undefined,
         bind: () => (key: string) => key,
-        getLocale: () => ({ active: 'en' }),
+        getLocale: () => ({ active: options.locale ?? 'en' }),
       },
     })
     expect(renderSettings).toBeDefined()
     expect(renderQuota).toBeDefined()
     expect(renderTurnCredits).toBeDefined()
 
-    // One component per load: the hooks store belongs to the component that
-    // first consumes it, so the settings page and the chip are never mixed.
+    // One root per load; the always-mounted stats card, when requested, gets
+    // the same hook positions after its parent in every render pass.
     const mounted = (only === 'quota'
       ? renderQuota!({ directory })
       : only === 'turn-credits'
         ? renderTurnCredits!(turnProps ?? {})
         : renderSettings!({})) as Element
     const component = mounted.type as (props: unknown) => unknown
-    const rerender = (): Element | null => hooks.render(component, mounted.props) as Element | null
+    const rerender = (): Element | null => hooks.render((props: unknown) => {
+      const tree = component(props)
+      if (only !== 'stats') return tree
+      const stats = findAll(tree).find(node => typeof node.type === 'function' && node.type.name === 'KiroCreditStats')
+      if (typeof stats?.type !== 'function') throw new Error('Missing KiroCreditStats')
+      return stats.type(stats.props)
+    }, mounted.props) as Element | null
     let tree = rerender()
     // The status read is a promise, and an effect that reacts to it runs after
     // the pass that saw it: two turns settle the page the user ends up looking at.
@@ -483,33 +506,138 @@ describe('the shipped settings page and composer chip', () => {
     const rateBadges = findAll(settingsView.tree!).filter(element => hasClass(element, 'dshk-rate'))
     expect(rateBadges.map(textOf)).toEqual(['2x'])
     expect(textOf(settingsView.tree!)).toContain('Show credits per turn')
+    const toggle = (tree: Element | null) => findAll(tree).find(node => hasClass(node, 'dshk-pref'))
+      ?.props['children'][0].props
+    expect(toggle(settingsView.tree).checked).toBe(true)
+    toggle(settingsView.tree).onChange({ target: { checked: false } })
+    expect(toggle(settingsView.rerender()).checked).toBe(false)
 
-    const snapshot = {
-      timeline: {
-        turnOrder: [1],
-        turns: new Map([[1, { start: { time: 10_000 }, end: { time: 15_000 } }]]),
-      },
-      locations: { getTurn: (turn: number) => (turn === 1 ? ['tail-1'] : []) },
-      nodes: {
-        get: (key: string) => (key === 'tail-1'
-          ? { kind: 'turn-tail', data: { closing: { finalNode: { messageId: 'msg-final' } } } }
-          : undefined),
-      },
-    }
     const turnView = await renderPage(
-      statusPayload([], null),
-      undefined,
-      'turn-credits',
-      { provider: 'kiro', model: 'claude-opus-5' },
-      { credits: 1.25, calls: 2 },
-      {
-        sessionId: 'session-abc',
-        messageId: 'msg-final',
-        useChat: (selector: (s: unknown) => unknown) => selector(snapshot),
-      },
+      statusPayload([], null), undefined, 'turn-credits', undefined,
+      { credits: 1.25, calls: 2, sessionCredits: 10.75 },
+      { sessionId: 'session-abc', turn: { turn: 1, start: { time: 10_000 }, end: { time: 15_000 } } },
     )
-    expect(textOf(turnView.tree as Element)).toBe('1.25 credits')
-    expect(turnView.calls.some(call => call.path.startsWith('/turn-credits?sessionId=session-abc'))).toBe(true)
+    expect(textOf(turnView.tree)).toBe('1.25 credits')
+    expect(turnView.tree?.props['title']).toContain('2 model calls')
+    expect(turnView.tree?.props['title']).toContain('Session total as of')
+    expect(turnView.tree?.props['title']).toContain('10.75 credits')
+    expect(turnView.tree?.props['aria-expanded']).toBe(false)
+    turnView.tree?.props['onClick']()
+    expect(textOf(turnView.rerender())).toContain('including auxiliary tasks')
+    expect(turnView.calls.map(call => call.path)).toEqual(['/turn-credits?sessionId=session-abc&turn=1&from=10000&to=15000'])
+  })
+
+  it('does not query disabled or unfinished turns and hides zero-call results', async () => {
+    const status = statusPayload([], null)
+    const props = { sessionId: 'other', turn: { turn: 3, start: { time: 5 }, end: { time: 10 } } }
+    const disabled = await renderPage(status, undefined, 'turn-credits', undefined, undefined, props, { enabled: false })
+    const pending = await renderPage(status, undefined, 'turn-credits', undefined, undefined,
+      { sessionId: 'other', turn: { turn: 3, start: { time: 5 } } })
+    for (const view of [disabled, pending]) {
+      expect(view.tree).toBeNull()
+      expect(view.calls).toEqual([])
+    }
+    const empty = await renderPage(status, undefined, 'turn-credits', undefined,
+      { credits: 0, calls: 0, sessionCredits: 9 }, props)
+    expect(empty.tree).toBeNull()
+    expect(empty.calls).toHaveLength(1)
+  })
+
+  it('loads historical turns once when they near the viewport, not when the session opens', async () => {
+    let notify!: (entries: { isIntersecting: boolean }[]) => void
+    const disconnect = vi.fn()
+    class Observer {
+      constructor(callback: typeof notify) { notify = callback }
+      observe(): void {}
+      disconnect = disconnect
+    }
+    const view = await renderPage(statusPayload([], null), undefined, 'turn-credits', undefined,
+      { credits: 0, calls: 1, sessionCredits: 0 },
+      { sessionId: 'a:b', turn: { turn: 0, start: { time: 0 }, end: { time: 1 } } }, { observer: Observer })
+    notify([{ isIntersecting: false }])
+    expect(view.calls).toHaveLength(0)
+    notify([{ isIntersecting: true }])
+    expect(disconnect).toHaveBeenCalledOnce()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(textOf(view.rerender())).toBe('0 credits')
+    view.rerender()
+    expect(view.calls.map(call => call.path)).toEqual(['/turn-credits?sessionId=a%3Ab&turn=0&from=0&to=1'])
+  })
+
+  function sampleStats(period: string) {
+    const day = { key: '2026-12-30', calls: 3, credits: 2.75 }
+    return {
+      period, from: 10, to: 20, credits: 2.75, calls: 3, legacyCalls: 1,
+      days: period === 'today' ? [day] : [{ key: '2026-12-29', calls: 0, credits: 0 }, day],
+      models: [{ ...day, key: 'claude-opus-5' }],
+      accounts: [{ key: 'work', credits: 2.5, calls: 2 }, { key: '', credits: 0.25, calls: 1 }],
+      sessions: [{ ...day, key: 'session-xyz' }],
+      purposes: [{ key: 'chat', credits: 2.5, calls: 2 }, { key: 'compact', credits: 0.25, calls: 1 }],
+    }
+  }
+
+  it('groups one local snapshot by model, known and unassigned accounts, session and purpose', async () => {
+    const status = statusPayload([{ id: 'work', label: 'Work' }, { id: 'private', label: 'Other' }], 'private')
+    const { tree, rerender, calls } = await renderPage(status, undefined, 'stats', undefined, undefined, undefined,
+      { stats: () => sampleStats('today') })
+    expect(textOf(tree)).toContain('2.75')
+    expect(textOf(tree)).toContain('not your plan balance')
+    expect(textOf(tree)).toContain('older calls (1)')
+    expect(textOf(tree)).toContain('claude-opus-5')
+    findButton(tree!, 'Account')!.props['onClick']()
+    const byAccount = textOf(findAll(rerender()).find(node => node.type === 'tbody'))
+    expect(byAccount).toContain('Work')
+    expect(byAccount).toContain('Unknown')
+    expect(byAccount).not.toContain('Other')
+    findButton(rerender()!, 'Session')!.props['onClick']()
+    expect(textOf(rerender())).toContain('session-xyz')
+    findButton(rerender()!, 'Purpose')!.props['onClick']()
+    expect(textOf(rerender())).toContain('Chat')
+    expect(textOf(rerender())).toContain('compact')
+    expect(calls.filter(call => call.path.startsWith('/credits/'))).toEqual([
+      { path: '/credits/stats?period=today', method: undefined, body: undefined },
+    ])
+  })
+
+  it('switches calendar periods, ignores a late result and keeps zero days in the trend', async () => {
+    let finish!: (value: unknown) => void
+    const week = new Promise(resolve => { finish = resolve })
+    const { tree, rerender, calls } = await renderPage(statusPayload([], null), undefined, 'stats', undefined, undefined, undefined,
+      { stats: path => path.endsWith('week') ? week : sampleStats(path.endsWith('today') ? 'today' : 'month') })
+    findButton(tree!, 'This week')!.props['onClick']()
+    const loading = rerender()!
+    expect(textOf(loading)).toContain('Loading credit usage')
+    expect(textOf(loading)).not.toContain('2.75')
+    findButton(loading, 'This month')!.props['onClick']()
+    rerender()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    finish({ ...sampleStats('week'), credits: 500 })
+    await new Promise(resolve => setTimeout(resolve, 0))
+    const monthly = rerender()!
+    expect(textOf(monthly)).toContain('2.75')
+    expect(textOf(monthly)).not.toContain('500')
+    const bars = findAll(monthly).find(node => hasClass(node, 'dshk-stats-bars'))
+    const days = findAll(bars).filter(node => node.type === 'button')
+    expect(days).toHaveLength(2)
+    expect(days.map(day => day.props['tabIndex'])).toEqual([-1, 0])
+    expect(textOf(monthly)).toContain('Period totals')
+    days[0]!.props['onClick']()
+    expect(textOf(rerender())).toContain('2026-12-29 · Credits: 0 · Model calls: 0')
+    expect(calls.filter(call => call.path.startsWith('/credits/')).map(call => call.path)).toEqual([
+      '/credits/stats?period=today', '/credits/stats?period=week', '/credits/stats?period=month',
+    ])
+  })
+
+  it('supports a localized retry, then an empty state without requiring sign-in', async () => {
+    const stats = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValueOnce({ ...sampleStats('today'), calls: 0, credits: 0 })
+    const { tree, rerender } = await renderPage(statusPayload([], null), undefined, 'stats', undefined, undefined, undefined,
+      { stats, locale: 'zh-CN' })
+    expect(textOf(tree)).toContain('无法读取本地用量')
+    findButton(tree!, '刷新统计')!.props['onClick']()
+    rerender()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(textOf(rerender())).toContain('此时段暂无 Kiro 调用记录')
+    expect(stats).toHaveBeenCalledTimes(2)
   })
 
   it('disposes locale dictionaries across hot-reloads and survives an already-occupied namespace', () => {

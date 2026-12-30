@@ -13,6 +13,8 @@ export type KiroAuthMethod = 'builder-id' | 'idc' | 'google' | 'github' | 'socia
 export declare function kiroCredentialDirectory(): string;
 /** One usable credential and its request-routing metadata. */
 export interface KiroToken {
+    /** Local store id, captured together with the credential. Never sent upstream. */
+    accountId?: string;
     accessToken: string;
     region: string;
     expiresAt: number;

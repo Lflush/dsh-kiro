@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -61,5 +61,131 @@ describe('KiroCreditLedger', () => {
     await ledger.remove('session-3')
     await expect(ledger.sum('session-3')).resolves.toEqual({ credits: 0, calls: 0 })
     await expect(ledger.remove('session-3')).resolves.toBeUndefined()
+  })
+
+  it('matches numbered calls only by turn, uses half-open windows otherwise, and excludes auxiliary work', async () => {
+    const ledger = new KiroCreditLedger(directory)
+    await writeFile(join(directory, 's.jsonl'), '{"t":100,"c":0.1}\n{"t":200,"c":0.2}\n')
+    await ledger.record('s', 0.3, 201, { turn: 0, step: 1 })
+    await ledger.record('s', 0.4, 130, { turn: 1, step: 1 })
+    await ledger.record('s', 0.5, 150, { model: 'auto' })
+    await ledger.record('s', 0.6, 125, { purpose: 'session-title', turn: 0 })
+    await ledger.record('s', 0.7, 170, { purpose: 'compaction' })
+    const first = { credits: 0.9, calls: 3, sessionCredits: 2.8 }
+    await expect(ledger.turnSummary('s', 0, 100, 200)).resolves.toEqual(first)
+    await expect(ledger.turnSummary('s', 1, 200, 300)).resolves.toEqual({ credits: 0.6, calls: 2, sessionCredits: 2.8 })
+    await expect(ledger.turnSummary('s', 0, 100, 200)).resolves.toEqual(first)
+    await expect(ledger.sum('s', 100, 200)).resolves.toEqual({ credits: 2.5, calls: 6 })
+    await expect(ledger.turnSummary('../bad', 1, 0, 1)).rejects.toThrow(/invalid session id/u)
+  })
+
+  it('persists only the whitelisted fields and returns aggregates, not attempt details or input', async () => {
+    const ledger = new KiroCreditLedger(directory)
+    const details = {
+      model: 'claude-opus-5', accountId: 'local-account-id', turn: 0, step: 0, attemptId: 'attempt-1',
+      durationMs: 124.2, inputTokens: 128, outputTokens: 16, outcome: 'completed',
+    }
+    const extra = { ...details, accessToken: 'private', prompt: 'private', c: 999, t: 999, toJSON: () => 'private' }
+    await ledger.record('s', 0.125, 123, extra)
+    const raw = await readFile(join(directory, 's.jsonl'), 'utf8')
+    expect(JSON.parse(raw)).toEqual({ v: 2, t: 123, c: 0.125, ...details })
+    const stats = await new KiroCreditLedger(directory).stats('today', 123)
+    expect(JSON.stringify(stats)).not.toMatch(/private|attempt-1|inputTokens|outcome/u)
+    expect(stats.purposes).toEqual([{ key: 'chat', credits: 0.125, calls: 1 }])
+  })
+
+  it('groups local Monday through today, including zero days, legacy calls, and unscoped work', async () => {
+    const ledger = new KiroCreditLedger(directory)
+    const monday = new Date(2026, 11, 28).getTime()
+    const now = new Date(2026, 11, 30, 17).getTime()
+    await writeFile(join(directory, 's1.jsonl'), `{"t":${monday},"c":0.125}\n`)
+    await ledger.record('s1', 20, monday - 1)
+    await ledger.record('s1', 30, now + 1)
+    await ledger.record('s1', 1.1, now, { model: 'sonnet', accountId: 'a', turn: 3 })
+    const writes = [
+      ledger.record('s2', 0.3, now, { model: 'sonnet', accountId: 'b' }),
+      ledger.record('_unscoped', 0.2, now, { model: 'auto', accountId: 'a', purpose: 'session-title' }),
+    ]
+    const stats = await ledger.stats('week', now)
+    await Promise.all(writes)
+    expect(stats).toEqual({
+      period: 'week', from: monday, to: now, credits: 1.725, calls: 4, legacyCalls: 1,
+      days: [
+        { key: '2026-12-28', credits: 0.125, calls: 1 }, { key: '2026-12-29', credits: 0, calls: 0 },
+        { key: '2026-12-30', credits: 1.6, calls: 3 },
+      ],
+      models: [
+        { key: 'sonnet', credits: 1.4, calls: 2 }, { key: 'auto', credits: 0.2, calls: 1 },
+        { key: '', credits: 0.125, calls: 1 },
+      ],
+      accounts: [
+        { key: 'a', credits: 1.3, calls: 2 }, { key: 'b', credits: 0.3, calls: 1 },
+        { key: '', credits: 0.125, calls: 1 },
+      ],
+      purposes: [
+        { key: 'chat', credits: 1.4, calls: 2 }, { key: 'session-title', credits: 0.2, calls: 1 },
+        { key: '', credits: 0.125, calls: 1 },
+      ],
+      sessions: [
+        { key: 's1', credits: 1.225, calls: 2 }, { key: 's2', credits: 0.3, calls: 1 },
+        { key: '', credits: 0.2, calls: 1 },
+      ],
+    })
+    await expect(ledger.stats('today', now)).resolves.toMatchObject({
+      from: new Date(2026, 11, 30).getTime(), calls: 3, legacyCalls: 0, credits: 1.6,
+      days: [{ key: '2026-12-30', credits: 1.6, calls: 3 }],
+    })
+  })
+
+  it('handles a Sunday across year and month boundaries, a missing directory, and zero-credit calls', async () => {
+    const ledger = new KiroCreditLedger(join(directory, 'new'))
+    const now = new Date(2027, 0, 3).getTime()
+    const first = new Date(2027, 0, 1).getTime()
+    const empty = await ledger.stats('week', now)
+    expect(empty.days).toHaveLength(7)
+    expect(empty.from).toBe(new Date(2026, 11, 28).getTime())
+    expect(empty.sessions).toEqual([])
+    await ledger.record('s', 4, first - 1)
+    await ledger.record('s', 0, first)
+    await expect(ledger.stats('month', now)).resolves.toMatchObject({
+      from: first, to: now, calls: 1, credits: 0, legacyCalls: 0,
+      days: [
+        { key: '2027-01-01', credits: 0, calls: 1 }, { key: '2027-01-02', credits: 0, calls: 0 },
+        { key: '2027-01-03', credits: 0, calls: 0 },
+      ],
+    })
+  })
+
+  it('skips invalid, oversized, and interrupted JSONL records without losing the next write', async () => {
+    const ledger = new KiroCreditLedger(directory)
+    const file = join(directory, 's.jsonl')
+    await writeFile(file, [
+      '{"t":20,"c":1}', '{bad', 'null', '{"c":-1,"t":22}', '{"t":25,"c":"value"}',
+      'x'.repeat(100_000), '{"t":30,"c":0.5}', '{"t":35,"c":',
+    ].join('\r\n'))
+    await writeFile(join(directory, 'not jsonl.jsonl'), '{"t":30,"c":9}')
+    await writeFile(join(directory, 'other.tmp'), '{"t":30,"c":9}')
+    await mkdir(join(directory, 'nested.jsonl'))
+    await expect(ledger.sum('s')).resolves.toEqual({ credits: 1.5, calls: 2 })
+    await ledger.record('s', 0.25, 40, { turn: 0 })
+    await expect(ledger.stats('today', 40)).resolves.toMatchObject({ credits: 1.75, calls: 3, legacyCalls: 2 })
+  })
+
+  it('reconciles cached turns, external appends and truncation, and orders removal before later writes', async () => {
+    const ledger = new KiroCreditLedger(directory)
+    const file = join(directory, 's.jsonl')
+    await ledger.record('s', 1, 20, { turn: 1 })
+    const query = () => ledger.turnSummary('s', 1, 10, 40)
+    await expect(query()).resolves.toEqual({ credits: 1, calls: 1, sessionCredits: 1 })
+    await appendFile(file, '{"t":30,"c":2}\n')
+    const writes = Array.from({ length: 10 }, () => ledger.record('s', 0.1, 50, { turn: 1 }))
+    await expect(query()).resolves.toEqual({ credits: 4, calls: 12, sessionCredits: 4 })
+    await Promise.all(writes)
+    await writeFile(file, '{"t":35,"c":5}\n')
+    await expect(query()).resolves.toEqual({ credits: 5, calls: 1, sessionCredits: 5 })
+    await Promise.all([ledger.remove('s'), ledger.record('s', 7, 35, { turn: 2 })])
+    await expect(query()).resolves.toEqual({ credits: 0, calls: 0, sessionCredits: 7 })
+    await ledger.remove('s')
+    await expect(query()).resolves.toEqual({ credits: 0, calls: 0, sessionCredits: 0 })
   })
 })

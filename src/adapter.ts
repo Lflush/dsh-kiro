@@ -37,6 +37,7 @@ import { kiroUserAgent } from './client-id.ts'
 import { decodeFrames } from './eventstream.ts'
 import { serializeRequest } from './serialize.ts'
 import { toolNameIndex } from './tool-names.ts'
+import { CallMeter, type CreditRecorder, type observeAttempts } from './metering.ts'
 import { imageTarget, projectKiroImages, prepareImages, imageOffloadFailure } from './images.ts'
 import type { RequestDefaults } from './serialize.ts'
 import { post } from './transport.ts'
@@ -238,8 +239,9 @@ export interface KiroAdapterOptions {
    * one upstream.
    */
   resolveAttachments?: () => AttachmentStore | undefined
-  /** Record Kiro `meteringEvent` credits consumed by one model call in a session. */
-  recordCredits?: (sessionId: string, credits: number) => void
+  /** Capture the loop coordinates before the first asynchronous transport step. */
+  currentAttempt?: ReturnType<typeof observeAttempts>
+  recordCredits?: CreditRecorder
 }
 
 /** The attachment-store surface this adapter uses: one call, by reference. */
@@ -547,6 +549,7 @@ export class KiroAdapter extends LlmAdapter {
       }
     }
     checkGeneration()
+    const meter = this.config.recordCredits ? new CallMeter(options, this.config.currentAttempt?.(options)) : undefined
     const token = await this.config.resolveToken(connection, signal)
     const profileArn = connection.profileArn ?? token.profileArn
     const region = profileArn === undefined
@@ -637,19 +640,19 @@ export class KiroAdapter extends LlmAdapter {
       })
     }
 
-    // The context capacity the percentage is a fraction of: the live catalog's
-    // exact value when discovery supplied one, else the configured default.
-    const sessionId = options.sessionId
-    const recordCredits = sessionId !== undefined
-      && sessionId.length > 0
-      && this.config.recordCredits !== undefined
-      ? (credits: number) => { this.config.recordCredits?.(sessionId, credits) }
-      : undefined
-    yield* translate(
+    const chunks = translate(
       decodeFrames(response.body, onActivity),
       selected?.contextWindow ?? connection.defaultContextWindow,
-      recordCredits,
+      meter?.add,
       toolNames,
     )
+    try {
+      for await (const chunk of chunks) {
+        meter?.observe(chunk)
+        yield chunk
+      }
+    } finally {
+      if (this.config.recordCredits) meter?.close(this.config.recordCredits, token.accountId)
+    }
   }
 }

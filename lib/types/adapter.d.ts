@@ -10,6 +10,7 @@
 import { LlmAdapter } from '@deepseek-ai/dsh-llm';
 import type { GenerateOptions, PreparedAdapterCall, LlmModelInfo, LlmProviderInfo, LlmResolvedModelInfo, ModelModality, ResolvedRetryPolicy, StreamChunk } from '@deepseek-ai/dsh-llm';
 import type { ImageAttachmentRef, ImageMediaType, ImageRequestTarget } from '@deepseek-ai/dsh-attachment';
+import { type CreditRecorder, type observeAttempts } from './metering.ts';
 import type { RequestDefaults } from './serialize.ts';
 import type { KiroToken } from './auth.ts';
 /** Default maximum idle interval while an outstanding provider read is pending. */
@@ -138,8 +139,9 @@ export interface KiroAdapterOptions {
      * one upstream.
      */
     resolveAttachments?: () => AttachmentStore | undefined;
-    /** Record Kiro `meteringEvent` credits consumed by one model call in a session. */
-    recordCredits?: (sessionId: string, credits: number) => void;
+    /** Capture the loop coordinates before the first asynchronous transport step. */
+    currentAttempt?: ReturnType<typeof observeAttempts>;
+    recordCredits?: CreditRecorder;
 }
 /** The attachment-store surface this adapter uses: one call, by reference. */
 export interface AttachmentStore {

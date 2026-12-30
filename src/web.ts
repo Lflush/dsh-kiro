@@ -686,6 +686,19 @@ export function registerWebApi(ctx: Context, dependencies: WebDependencies): voi
               sendJson(response, 200, { ok: true, value: usage })
               return
             }
+            if (path === 'credits/stats' && request.method === 'GET') {
+              const period = url.searchParams.get('period') ?? 'today'
+              if (period !== 'today' && period !== 'week' && period !== 'month') {
+                sendJson(response, 400, { ok: false, error: 'Invalid credit period' })
+                return
+              }
+              if (!dependencies.credits) {
+                sendJson(response, 503, { ok: false, error: 'Kiro credit ledger unavailable' })
+                return
+              }
+              sendJson(response, 200, { ok: true, value: await dependencies.credits.stats(period) })
+              return
+            }
             if (path === 'turn-credits' && request.method === 'GET') {
               const sessionId = optionalText(url.searchParams.get('sessionId'))
               if (sessionId === undefined) {
@@ -700,9 +713,17 @@ export function registerWebApi(ctx: Context, dependencies: WebDependencies): voi
                 sendJson(response, 400, { ok: false, error: 'from and to must be finite timestamps' })
                 return
               }
+              const turnParam = url.searchParams.get('turn')
+              if (turnParam !== null && (!/^\d+$/u.test(turnParam) || !Number.isSafeInteger(Number(turnParam))
+                || fromParam === undefined || toParam === undefined || from < 0 || to < from)) {
+                sendJson(response, 400, { ok: false, error: 'Invalid turn or time range' })
+                return
+              }
               const summary = dependencies.credits === undefined
-                ? { credits: 0, calls: 0 }
-                : await dependencies.credits.sum(sessionId, from, to)
+                ? { credits: 0, calls: 0, sessionCredits: 0 }
+                : turnParam === null
+                  ? await dependencies.credits.sum(sessionId, from, to)
+                  : await dependencies.credits.turnSummary(sessionId, Number(turnParam), from, to)
               sendJson(response, 200, { ok: true, value: summary })
               return
             }

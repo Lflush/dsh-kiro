@@ -38,6 +38,7 @@ import {
   refreshKiroClientVersion,
 } from './client-id.ts'
 import { KiroCreditLedger } from './credits.ts'
+import { observeAttempts } from './metering.ts'
 import { discoverKiroProfileArn, KiroModelDiscovery } from './discovery.ts'
 import { credentialDirectory, creditDirectory } from './paths.ts'
 import { FileModelSettingsStore } from './model-settings.ts'
@@ -57,7 +58,7 @@ export {
 } from './adapter.ts'
 export type { KiroAdapterOptions, KiroCatalogModel, KiroConnectionOptions } from './adapter.ts'
 export { KiroCreditLedger } from './credits.ts'
-export type { CreditSummary } from './credits.ts'
+export type { CreditSummary, CreditDetails, CreditStats, CreditBucket, CreditPeriod } from './credits.ts'
 export {
   clearTokenCache,
   DEFAULT_REGION,
@@ -517,8 +518,9 @@ export function apply(ctx: Context, config: Config): void {
       const store = ctx.get('attachments') as AttachmentStore | undefined
       return typeof store?.readImageRequest === 'function' ? store : undefined
     },
-    recordCredits: (sessionId, used) => {
-      void credits.record(sessionId, used).catch((error: unknown) => {
+    currentAttempt: observeAttempts(ctx as unknown as Parameters<typeof observeAttempts>[0]),
+    recordCredits: (sessionId, used, details, timestamp) => {
+      void credits.record(sessionId, used, timestamp, details).catch((error: unknown) => {
         ctx.logger.debug(`dsh-kiro: failed to record session credits: ${String(error)}`)
       })
     },

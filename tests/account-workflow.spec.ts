@@ -166,6 +166,10 @@ describe('several Kiro accounts and the one requests use', () => {
     expect(switched.status).toBe(200)
     expect(switched.value.value.activeAccountId).toBe(first)
     expect(await requestToken()).toBe('key-one')
+    const selected = await resolveTokenFromDirectories([directory], {
+      expiryBufferMs: 0, fetchJson: async () => { throw new Error('unexpected refresh') },
+    })
+    expect(selected.accountId).toBe(first)
   })
 
   it('mirrors the selected credential into the file the CLI reads', async () => {

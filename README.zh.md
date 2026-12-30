@@ -12,12 +12,20 @@
 
 这是一个独立集成项目，与 AWS 或 Kiro 没有关联，也未获其赞助或认可。Kiro 及其徽标是 Amazon 的商标；详见 [NOTICE.md](NOTICE.md)。
 
+## 本地用量统计（0.2.0）
+
+在 **设置 → Kiro → 用量统计** 中选择今日、本周（周一起）或本月，日期以 DSH 主机的本地时间为准。选择柱形图中的某一天可看当日数值；下方模型、账号、会话和用途表始终汇总整个所选周期。「刷新统计」只读取本地账本，不查询套餐余额。
+
+每轮下方显示对话消耗，点击可查看查询时的会话累计（含辅助任务）。只统计 Kiro 返回的计费帧：同一响应的多帧相加，另有计费的重试单独计入，无计费帧不记账。仅当调用方标明用途时才能识别辅助任务。优先按轮次归属；缺少轮次时按左闭右开时间区间匹配，不再额外扩展前后几秒。
+
+本地账本位于 `$DSH_HOME/storages/kiro-credits`，保存标识符、额度、时间和可用的计数信息，不保存对话内容或登录凭据。旧记录无需迁移；无法还原的模型、账号、用途显示为未知，旧版调用次数沿用计费记录数。关闭单轮展示不会停止本地记账。
+
 ## 安装
 
 本分支面向 DSH 0.3（从 0.3.0-rc.2 起）与 0.4（从 0.4.0-rc.2 起）。日常使用建议将下方分支名替换为已验证的提交哈希。
 
 ```sh
-dsh plugin --profile web add github:Lflush/dsh-kiro#feat/dsh-0.4.0
+dsh plugin --profile web add github:Lflush/dsh-kiro#feat/credit-ledger
 dsh --profile web
 ```
 
@@ -25,7 +33,7 @@ dsh --profile web
 
 ```sh
 cd ~/deepseek-harness
-pnpm dsh plugin --profile web add github:Lflush/dsh-kiro#feat/dsh-0.4.0
+pnpm dsh plugin --profile web add github:Lflush/dsh-kiro#feat/credit-ledger
 pnpm dsh --profile web
 ```
 

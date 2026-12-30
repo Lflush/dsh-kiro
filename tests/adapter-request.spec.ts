@@ -355,6 +355,39 @@ describe('Kiro request identity and generation options', () => {
     expect(input.content).toContain('image omitted')
   })
 
+  it('counts one metered response, not one call per frame, and keeps only attribution facts', async () => {
+    const metering = (usage: number) => frame({ ':event-type': 'meteringEvent' }, JSON.stringify({ usage, unit: 'credits' }))
+    respond = () => okResponse(textFrame('hello'), metering(0.25), metering(0.5), metadataFrame({ uncachedInputTokens: 11, outputTokens: 2 }))
+    const recordCredits = vi.fn()
+    const instance = adapter(connection(), {
+      recordCredits,
+      resolveToken: async () => ({ accessToken: 'private-token', accountId: 'local-id', region: 'us-east-1', authMethod: 'api_key' }),
+      currentAttempt: () => ({ turn: 7, step: 2, attemptId: 'test:1' }),
+    })
+    await turn(instance, { sessionId: 'test' } as GenerateOptions)
+    expect(recordCredits).toHaveBeenCalledOnce()
+    expect(recordCredits).toHaveBeenCalledWith('test', 0.75, {
+      model: 'claude-opus-5', turn: 7, step: 2, attemptId: 'test:1', accountId: 'local-id',
+      inputTokens: 11, outputTokens: 2, outcome: 'stop', durationMs: expect.any(Number),
+    }, expect.any(Number))
+    expect(JSON.stringify(posted)).not.toContain('local-id')
+    respond = () => okResponse(textFrame('no meter'))
+    await turn(instance)
+    expect(recordCredits).toHaveBeenCalledOnce()
+  })
+
+  it('retains metering already received even if the response stream breaks', async () => {
+    respond = () => ({ status: 200, headers: {}, body: (async function* () {
+      yield frame({ ':event-type': 'meteringEvent' }, '{"usage":0.2}')
+      throw new Error('stream interrupted')
+    })() })
+    const recordCredits = vi.fn()
+    await expect(turn(adapter(connection(), { recordCredits }), { purpose: 'session-title' } as GenerateOptions)).rejects.toThrow()
+    expect(recordCredits).toHaveBeenCalledWith('_unscoped', 0.2, expect.objectContaining({
+      purpose: 'session-title', outcome: 'interrupted',
+    }), expect.any(Number))
+  })
+
   it.each([undefined, 200_000])('prices the native window even with local ceiling %s', async cap => {
     // This is the signal every observed live route actually sends. The catalog
     // entry advertises a 1,000,000-token window, so 2.5% is 25,000 input tokens.

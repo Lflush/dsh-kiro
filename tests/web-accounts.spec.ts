@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { KiroAccountStore } from '../src/accounts.ts'
+import { KiroCreditLedger } from '../src/credits.ts'
 import { resolveAdapterOptions } from '../src/index.ts'
 import { saveManagedCredentials } from '../src/login.ts'
 import { FileModelSettingsStore } from '../src/model-settings.ts'
@@ -11,6 +12,7 @@ import { registerWebApi } from '../src/web.ts'
 import type { WebDependencies } from '../src/web.ts'
 
 let home: string
+let ledger: KiroCreditLedger
 let directory: string
 let handler: (request: IncomingMessage, response: ServerResponse) => Promise<void>
 
@@ -50,6 +52,7 @@ beforeEach(async () => {
   home = await mkdtemp(join(tmpdir(), 'dsh-kiro-web-'))
   process.env.DSH_HOME = home
   directory = join(home, 'storages', 'kiro-auth')
+  ledger = new KiroCreditLedger(join(home, 'storages', 'kiro-credits'))
   const ctx = {
     emit: () => undefined,
     logger: { warn: () => undefined, error: () => undefined },
@@ -66,6 +69,7 @@ beforeEach(async () => {
     },
   }
   const dependencies = {
+    credits: ledger,
     managedDirectory: directory,
     options: () => resolveAdapterOptions({ region: 'us-east-1' }),
     discovery: { current: () => undefined, clear: () => undefined, list: async () => [] },
@@ -79,6 +83,24 @@ beforeEach(async () => {
 afterEach(async () => {
   delete process.env.DSH_HOME
   await rm(home, { recursive: true, force: true })
+})
+
+describe('local credit API', () => {
+  it('aggregates across sessions without a login and keeps auxiliary work out of the reply', async () => {
+    await ledger.record('s', 1, Date.now(), { turn: 9, model: 'auto' })
+    await ledger.record('s', 0.125, Date.now(), { purpose: 'session-title' })
+    const stats = await call('GET', '/kiro/api/credits/stats?period=month')
+    expect(stats.value.value).toMatchObject({ credits: 1.125, period: 'month', calls: 2 })
+    const result = await call('GET', '/kiro/api/turn-credits?sessionId=s&turn=9&from=1&to=2')
+    expect(result.value.value).toEqual({ credits: 1, calls: 1, sessionCredits: 1.125 })
+    const legacy = await call('GET', '/kiro/api/turn-credits?sessionId=s')
+    expect(legacy.value.value).toEqual({ credits: 1.125, calls: 2 })
+  })
+
+  it.each(['credits/stats?period=year', 'turn-credits?sessionId=s&turn=2',
+    'turn-credits?sessionId=s&turn=-1&from=0&to=1', 'turn-credits?sessionId=s&turn=0&from=2&to=1'])('rejects %s', async path => {
+    expect((await call('GET', '/kiro/api/' + path)).status).toBe(400)
+  })
 })
 
 describe('Kiro account API', () => {

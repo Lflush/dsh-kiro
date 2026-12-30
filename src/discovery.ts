@@ -329,6 +329,9 @@ export class KiroModelDiscovery {
   private readonly profileRequestJson: ProfileDiscoveryRequest
   private readonly cacheTtlMs: number
   private readonly cache = new Map<string, CacheEntry>()
+  private epoch = 0
+
+  get generation(): number { return this.epoch }
 
   constructor(private readonly options: KiroModelDiscoveryOptions) {
     this.requestJson = options.requestJson ?? getJson
@@ -342,6 +345,7 @@ export class KiroModelDiscovery {
 
   /** Drop all cached discovery results after login or logout. */
   clear(): void {
+    this.epoch++
     this.cache.clear()
   }
 
@@ -390,7 +394,10 @@ export class KiroModelDiscovery {
     signal: AbortSignal,
     force = false,
   ): Promise<readonly KiroCatalogModel[]> {
+    const epoch = this.epoch
     const token = await this.options.resolveToken(connection, signal)
+    signal.throwIfAborted()
+    if (epoch !== this.epoch) throw new LlmError('Kiro catalog changed during discovery', 'ABORTED')
     const authRegion = connection.region ?? token.region
     const key = this.key(connection, authRegion)
     const cached = this.cache.get(key)
@@ -450,6 +457,8 @@ export class KiroModelDiscovery {
       if (nextToken === undefined || usedTokens.has(nextToken) || (page > 0 && added === 0)) break
       usedTokens.add(nextToken)
     }
+    signal.throwIfAborted()
+    if (epoch !== this.epoch) throw new LlmError('Kiro catalog changed during discovery', 'ABORTED')
     this.cache.set(key, { expiresAt: Date.now() + this.cacheTtlMs, models })
     return models
   }

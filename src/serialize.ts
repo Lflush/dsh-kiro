@@ -23,6 +23,7 @@
 import { createHash } from 'node:crypto'
 import { contentHasImage, LlmError } from '@deepseek-ai/dsh-llm'
 import type { AssistantMessage, ContentBlock, GenerateOptions, RequestMessage, ToolResultMessage } from '@deepseek-ai/dsh-llm'
+import { toolNameIndex } from './tool-names.ts'
 import type {
   WireHistoryEntry,
   WireImageBlock,
@@ -67,8 +68,6 @@ export const MAX_HISTORY_ENTRIES = 198
  * every turn. Each fold keeps the latest ~50 entries as structured turns.
  */
 const FOLD_BLOCK = 150
-/** Tool names CodeWhisperer accepts verbatim. */
-const TOOL_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,63}$/
 /**
  * Tool-use ids CodeWhisperer accepts verbatim (verified live). Anything else,
  * such as another provider's `call_…|fc_…` ids replayed after a model switch,
@@ -226,8 +225,9 @@ export function buildModelRequestFields(
   maxTokens?: number,
   limits?: ModelLimits,
 ): Record<string, unknown> | undefined {
-  // No live schema means the member itself is unsupported for this model.
-  if (native === undefined) return undefined
+  // The live schema can advertise max_tokens without an effort branch.
+  const bounds = limits?.maxTokensBounds
+  if (native === undefined && bounds === undefined) return undefined
   const fields: Record<string, unknown> = { ...buildEffortRequestFields(effort, native) }
   if (maxTokens !== undefined) {
     if (!Number.isInteger(maxTokens) || maxTokens <= 0) {
@@ -236,11 +236,15 @@ export function buildModelRequestFields(
         'INVALID_REQUEST',
       )
     }
-    const bounds = limits?.maxTokensBounds
-    // Clamped into the advertised range rather than dropped: the field has a
-    // floor as well as a ceiling, and a value outside either is refused.
     if (bounds !== undefined) {
-      fields.max_tokens = Math.min(Math.max(maxTokens, bounds.minimum), bounds.maximum)
+      // DSH may already have reduced this cap to fit the remaining context.
+      if (maxTokens < bounds.minimum) {
+        throw new LlmError(
+          `Kiro output budget ${maxTokens} is below the model minimum ${bounds.minimum}; increase the budget or shorten the context`,
+          'INVALID_REQUEST',
+        )
+      }
+      fields.max_tokens = Math.min(maxTokens, bounds.maximum)
     }
   }
   return Object.keys(fields).length === 0 ? undefined : fields
@@ -314,22 +318,6 @@ function imagesOf(
   return images
 }
 
-/**
- * Validate one tool name against the wire pattern.
- * @param name - the harness tool name.
- * @returns the same name.
- * @throws `LlmError('UNSUPPORTED_TOOL_NAME')` when Kiro would reject it.
- */
-function assertToolName(name: string): string {
-  if (!TOOL_NAME_PATTERN.test(name)) {
-    throw LlmError.fromFailure({
-      message: `Kiro rejects tool name "${name}"; names must match ${String(TOOL_NAME_PATTERN)}`,
-      code: 'UNSUPPORTED_TOOL_NAME',
-    })
-  }
-  return name
-}
-
 /** Serialize the tool-result blocks of one message. */
 function toolResultsOf(message: ToolResultMessage): WireToolResult[] {
   return [{
@@ -341,12 +329,12 @@ function toolResultsOf(message: ToolResultMessage): WireToolResult[] {
 }
 
 /** Serialize the tool-call blocks of one assistant message. */
-function toolUsesOf(message: AssistantMessage): WireToolUse[] {
+function toolUsesOf(message: AssistantMessage, toWire: ReadonlyMap<string, string>): WireToolUse[] {
   return message.content
     .filter(block => block.type === 'tool-call')
     .map(block => ({
       toolUseId: wireToolUseId(block.id),
-      name: assertToolName(block.name),
+      name: toWire.get(block.name) ?? block.name,
       // Kiro takes parsed arguments; the harness carries the model's raw JSON
       // string. Unparsable arguments reach the model as text below.
       input: parseArguments(block.arguments),
@@ -386,6 +374,7 @@ interface UserTurn {
 function foldTurns(
   messages: readonly RequestMessage[],
   images: PreparedImages,
+  toWire: ReadonlyMap<string, string>,
 ): (
   | { role: 'user'; turn: UserTurn }
   | { role: 'assistant'; text: string; toolUses: WireToolUse[] }
@@ -397,7 +386,7 @@ function foldTurns(
       // The wire's assistant message has no image seat, so an assistant image
       // cannot be replayed; refusing beats dropping it from history silently.
       assertNoImages(message.content, 'assistant')
-      const toolUses = toolUsesOf(message)
+      const toolUses = toolUsesOf(message, toWire)
       const last = turns.at(-1)
       if (last?.role === 'assistant') {
         last.text = [last.text, text].filter(part => part.length > 0).join('\n\n')
@@ -512,8 +501,9 @@ function foldOverflow(history: WireHistoryEntry[], model: string): void {
  * @param nativeEffort - live effort levels and their provider request path.
  * @param limits - live per-model generation bounds, when discovery supplied them.
  * @param images - wire images already read for this request, by attachment id.
+ * @param toolNames - mapping shared with the response translator for this request.
  * @returns the request body.
- * @throws `LlmError` when an image cannot be placed, a tool name is unusable,
+ * @throws `LlmError` when an image cannot be placed, a tool declaration is duplicated,
  *   an effort is unsupported, a generation option is unusable, or there are no
  *   messages at all.
  */
@@ -525,12 +515,13 @@ export function serializeRequest(
   nativeEffort?: NativeEffortConfig,
   limits?: ModelLimits,
   images: PreparedImages = new Map(),
+  toolNames = toolNameIndex(options.tools, options.messages),
 ): WireRequest {
   if (options.messages.length === 0) {
     throw new LlmError('Kiro requires at least one message', 'INVALID_REQUEST')
   }
   const effort = resolveEffort(options, defaults, nativeEffort)
-  const turns = foldTurns(options.messages, images)
+  const turns = foldTurns(options.messages, images, toolNames.toWire)
   if (turns.at(-1)?.role === 'assistant') {
     turns.push({ role: 'user', turn: { text: CONTINUE_PADDING, toolResults: [], images: [] } })
   }
@@ -592,7 +583,7 @@ export function serializeRequest(
 
   const tools: WireTool[] = (options.tools ?? []).map(tool => ({
     toolSpecification: {
-      name: assertToolName(tool.name),
+      name: toolNames.toWire.get(tool.name) ?? tool.name,
       description: tool.description,
       inputSchema: { json: tool.parameters },
     },

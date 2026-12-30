@@ -14,8 +14,10 @@ This is an independent integration and is not affiliated with or endorsed by AWS
 
 ## Install
 
+This fork targets DSH 0.3 (from 0.3.0-rc.2) and 0.4 (from 0.4.0-rc.2). Pin a tested commit instead of a moving branch for reproducible installs.
+
 ```sh
-dsh plugin --profile web add github:dat-lequoc/dsh-kiro
+dsh plugin --profile web add github:Lflush/dsh-kiro#feat/dsh-0.4.0
 dsh --profile web
 ```
 
@@ -23,7 +25,7 @@ From a DeepSeek Harness source checkout, use its launcher:
 
 ```sh
 cd ~/deepseek-harness
-pnpm dsh plugin --profile web add github:dat-lequoc/dsh-kiro
+pnpm dsh plugin --profile web add github:Lflush/dsh-kiro#feat/dsh-0.4.0
 pnpm dsh --profile web
 ```
 
@@ -196,7 +198,7 @@ The terminal `metadataEvent` supplies the finish reason: `END_TURN`, `TOOL_USE`,
 `additionalModelRequestFields` is validated against the schema each model publishes through `ListAvailableModels`, and that schema is `additionalProperties: false`. So the adapter sends only what the selected model advertises:
 
 - Reasoning effort goes to `output_config.effort` or `reasoning.effort`, whichever branch the model declares.
-- A requested `maxTokens` goes to `max_tokens`, clamped into the model's advertised `minimum`/`maximum` (currently 1024–128,000 on the newer Claude routes).
+- When advertised, `max_tokens` works independently of reasoning. A cap above the maximum is reduced. A budget below the minimum fails locally with `INVALID_REQUEST` rather than silently increasing it.
 - Models that publish no schema at all receive no `additionalModelRequestFields`, because the member itself is refused for them.
 
 Nothing else has an accepted placement. `temperature`, `topP`, and stop sequences are not part of this operation's contract — an unadvertised property is rejected outright — so those options are ignored rather than sent.
@@ -261,6 +263,10 @@ layout shows only a pointer to `cordis.patch.yml`.
 
 ### What a ceiling actually triggers
 
+**DSH 0.4:** the default pressure trigger is `floor(min(0.9 × W, W − 32768))`. DSH can reduce the output cap to fit. The local ceiling affects the reported window, not the conversion of Kiro usage percentages to estimated tokens, which uses the native window (or configured fallback).
+
+**DSH 0.3 only:** the following examples describe the earlier defaults.
+
 The Harness triggers condensation at `min(W × thresholdRatio, W − O − headroom)`
 with `W` the reported capacity, `O` the routed model's output reservation
 (`maxTokens`, 128,000 on Kiro's Claude models) and `headroom` 65,536 by default.
@@ -317,12 +323,12 @@ A request Kiro rejects for exceeding its content bound is mapped to `CONTEXT_WIN
 ## Development
 
 ```sh
-npm install
-npm run check
-npm run pack:dist
+pnpm install --frozen-lockfile
+pnpm run check
+pnpm run pack:dist
 ```
 
-`npm run check` type-checks, runs the keyless Vitest suite, rebuilds committed artifacts, and syntax-checks the web client and login CLI.
+`pnpm run check` type-checks, rebuilds committed artifacts, syntax-checks the client and CLI, and runs the offline suite by default. CI targets Windows and Linux with DSH 0.3.0-rc.2, 0.3.0-rc.5 and 0.4.0-rc.2.
 
 Three `tests/live-*.spec.ts` probes talk to the signed-in Kiro account and are skipped unless `KIRO_LIVE=1` is set. They record which stream frames a real request produces, confirm how an oversized request is classified, and run a two-turn tool loop. Use them to re-verify the wire contract against a live account rather than against fixtures:
 
@@ -334,9 +340,9 @@ KIRO_LIVE=1 KIRO_MODEL=claude-opus-5 KIRO_EFFORT=high npx vitest run tests/live-
 
 ## Known limitations
 
-- Image content is currently rejected with `UNSUPPORTED_CONTENT`.
+- Vision models accept PNG/JPEG/GIF/WebP. Above 20 retained occurrences, the long edge is limited to 3000 px. A specific many-image size rejection requests `IMAGE_OFFLOAD_REQUIRED` recovery from DSH; offloaded images become text placeholders.
 - `temperature`, `topP`, and stop sequences have no accepted placement in Kiro's `generateAssistantResponse` request and are ignored.
-- Tool names must match `^[A-Za-z][A-Za-z0-9_]{0,63}$`.
+- Nonconforming tool names are mapped to stable Kiro aliases and restored on return. Duplicate declarations are rejected.
 - SOCKS proxies are not supported.
 
 ## Acknowledgements

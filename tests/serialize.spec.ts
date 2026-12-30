@@ -214,10 +214,62 @@ describe('serializeRequest', () => {
     }])
   })
 
-  it('refuses a tool name the service rejects', () => {
-    expect(() => serialize([user('hi')], {
-      tools: [{ name: 'get-weather', description: 'd', parameters: {} }],
-    })).toThrowError(expect.objectContaining({ code: 'UNSUPPORTED_TOOL_NAME' }))
+  it('keeps valid names and assigns distinct, stable Kiro names to unsupported tools', () => {
+    const long = 'a'.repeat(64)
+    const names = ['get_weather', 'get-weather', 'get.weather', '9_天气', '_tool', long, `${long}a`, `${long}b`]
+    const wireNames = (list: string[]) => {
+      const request = serialize([user('hi')], {
+        tools: list.map(name => ({ name, description: 'd', parameters: {} })),
+      })
+      return currentOf(request).userInputMessageContext?.tools?.map(tool => tool.toolSpecification.name) ?? []
+    }
+    const aliases = wireNames(names)
+    expect(aliases[0]).toBe('get_weather')
+    expect(aliases[5]).toBe(long)
+    expect(new Set(aliases).size).toBe(names.length)
+    for (const alias of aliases) expect(alias).toMatch(/^[A-Za-z][A-Za-z0-9_]{0,63}$/)
+    expect(wireNames([...names].reverse())).toEqual([...aliases].reverse())
+    expect(wireNames(['get-weather'])).toEqual([aliases[1]])
+  })
+
+  it('uses the same alias in declarations and replay, including when the tool is no longer offered', () => {
+    const name = 'mcp__context7__query-docs'
+    const tools = [{ name, description: 'docs', parameters: {} }]
+    const messages = [user('docs?'), assistant('', [{ id: 'c', name, args: '{}' }]), toolResult('c', 'ok')]
+    const request = serialize(messages, { tools })
+    const alias = currentOf(request).userInputMessageContext?.tools?.[0]?.toolSpecification.name
+    expect(alias).toMatch(/^mcp__context7__query_docs_/)
+    for (const replay of [request, serialize(messages)]) {
+      expect(history(replay).at(-1)).toMatchObject({
+        assistantResponseMessage: { toolUses: [{ toolUseId: 'c', name: alias, input: {} }] },
+      })
+      expect(currentOf(replay).userInputMessageContext?.toolResults?.[0]?.toolUseId).toBe('c')
+    }
+    expect(tools[0]?.name).toBe(name)
+  })
+
+  it('reserves literal names in both declarations and replay before assigning aliases', () => {
+    const tool = { name: 'query-docs', description: 'docs', parameters: {} }
+    const declared = (request: ReturnType<typeof serialize>) =>
+      currentOf(request).userInputMessageContext?.tools?.map(t => t.toolSpecification.name) ?? []
+    const literal = declared(serialize([user('q')], { tools: [tool] }))[0]!
+    const tools = [tool, { ...tool, name: literal }]
+    const aliases = declared(serialize([user('q')], { tools }))
+    expect(aliases[0]).toMatch(/^[A-Za-z][A-Za-z0-9_]{0,63}$/)
+    expect(aliases[0]).not.toBe(literal)
+    expect(aliases[1]).toBe(literal)
+    expect(declared(serialize([user('q')], { tools: [...tools].reverse() }))).toEqual([...aliases].reverse())
+    const replay = serialize([
+      user('q'), assistant('', [{ id: 'c', name: literal, args: '{}' }]), toolResult('c', 'ok'),
+    ], { tools: [tool] })
+    expect(declared(replay)).toEqual([aliases[0]])
+    expect(history(replay).at(-1)).toMatchObject({ assistantResponseMessage: { toolUses: [{ name: literal }] } })
+  })
+
+  it('refuses ambiguous duplicate declarations', () => {
+    const tool = { name: 'query-docs', description: 'docs', parameters: {} }
+    expect(() => serialize([user('q')], { tools: [tool, tool] }))
+      .toThrowError(expect.objectContaining({ code: 'INVALID_REQUEST' }))
   })
 
   it('pairs a tool result with the call its history issued', () => {

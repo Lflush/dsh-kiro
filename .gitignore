@@ -8,6 +8,8 @@ lib/*.tsbuildinfo
 lib/types/*.tsbuildinfo
 
 node_modules/
+.compat/
+dist/
 *.tgz
 *.log
 .DS_Store

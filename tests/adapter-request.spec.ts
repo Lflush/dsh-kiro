@@ -22,7 +22,7 @@ vi.mock('../src/transport.ts', () => ({
 }))
 
 const { conversationIdFor, KiroAdapter } = await import('../src/adapter.ts')
-const { frame, join, metadataFrame, textFrame } = await import('./frames.ts')
+const { frame, join, metadataFrame, textFrame, toolFrame } = await import('./frames.ts')
 type KiroConnectionOptions = import('../src/adapter.ts').KiroConnectionOptions
 
 const SOURCE = { kind: 'plugin' as const, plugin: 'test' }
@@ -100,7 +100,7 @@ function okResponse(...frames: Uint8Array[]): TransportResponse {
 
 /** Run one turn to completion and return the request body Kiro received. */
 async function turn(
-  instance: InstanceType<typeof KiroAdapter>,
+  instance: Pick<InstanceType<typeof KiroAdapter>, 'stream'>,
   extra: Partial<GenerateOptions> = {},
 ): Promise<WireRequest> {
   const chunks: unknown[] = []
@@ -292,7 +292,70 @@ describe('Kiro request identity and generation options', () => {
     })()).rejects.toThrowError(expect.objectContaining({ code: 'UNSUPPORTED_CONTENT' }))
   })
 
-  it('prices the turn from the provider’s context percentage and the catalog window', async () => {
+  it('round-trips an MCP name through the emitted declaration and actual response decoder', async () => {
+    const name = 'mcp__context7__query-docs'
+    respond = () => {
+      const request = JSON.parse(posted[0]!.body) as WireRequest
+      const alias = request.conversationState.currentMessage.userInputMessage.userInputMessageContext!.tools![0]!.toolSpecification.name
+      expect(alias).toMatch(/^[A-Za-z][A-Za-z0-9_]{0,63}$/u)
+      return okResponse(toolFrame({ name: alias, toolUseId: 'call-1', input: '{}' }))
+    }
+    const stream = adapter().stream({ provider: 'kiro', model: 'claude-opus-5', messages: [user('hello')],
+      tools: [{ name, description: 'docs', parameters: { type: 'object' } }] })
+    const chunks = await Array.fromAsync(stream)
+    expect(chunks).toContainEqual(expect.objectContaining({ type: 'tool-call-delta', name }))
+    expect(chunks).toContainEqual(expect.objectContaining({ type: 'block-end', block: expect.objectContaining({ name }) }))
+  })
+
+  it('retains request diagnostics when asking DSH to offload excess images', async () => {
+    const message = 'At least one of the image dimensions exceed max allowed size for many-image requests: 3000 pixels'
+    respond = () => ({ status: 400, headers: { 'x-amzn-requestid': 'req-2' },
+      body: (async function* () { yield Buffer.from(JSON.stringify({ message })) })() })
+    const instance = adapter(connection(), { resolveAttachments: () => ({
+      readImageRequest: async () => ({ data: new Uint8Array([1]), mediaType: 'image/png' }),
+    }) })
+    await expect(turn(instance, { messages: Array.from({ length: 22 }, () => userImage('repeated')) }))
+      .rejects.toMatchObject({ failure: { status: 400, code: 'IMAGE_OFFLOAD_REQUIRED', offloadImages: 2, requestId: 'req-2' } })
+  })
+
+  it('binds prepared model metadata and dispatch to one connection and catalog', async () => {
+    const original = connection()
+    let current = original
+    const options = vi.fn(() => current)
+    const catalog = vi.fn(() => current.models)
+    const instance = adapter(original, { options, currentModels: catalog })
+    const prepared = await instance.prepareCall('kiro', 'claude-opus-5')
+    current = { ...connection(), region: 'eu-west-1', models: [] }
+    await turn(prepared, { maxTokens: 4096 })
+    expect(prepared.model.context?.contextWindow).toBe(1_000_000)
+    expect(posted[0]?.url).toContain('q.us-east-1.')
+    expect(JSON.parse(posted[0]!.body).additionalModelRequestFields.max_tokens).toBe(4096)
+    expect(options).toHaveBeenCalledTimes(1)
+    expect(catalog).toHaveBeenCalledTimes(1)
+    await turn(instance)
+    expect(posted[1]?.url).toContain('q.eu-west-1.')
+  })
+
+  it('does not dispatch a prepared request after an account switch', async () => {
+    let epoch = 1
+    const instance = adapter(connection(), { catalogGeneration: () => epoch })
+    const prepared = await instance.prepareCall('kiro', 'claude-opus-5')
+    epoch++
+    await expect(turn(prepared)).rejects.toMatchObject({ code: 'INVALID_PREPARED_CALL' })
+    expect(posted).toHaveLength(0)
+  })
+
+  it('honors an offload mark without reading or sending the excluded attachment', async () => {
+    const original = userImage('omitted', 'hello')
+    const message = { ...original, content: original.content.map(block =>
+      block.type === 'image' ? { ...block, offloaded: true } : block) }
+    const result = await turn(adapter(), { messages: [message as Message] })
+    const input = result.conversationState.currentMessage.userInputMessage
+    expect(input.images).toBeUndefined()
+    expect(input.content).toContain('image omitted')
+  })
+
+  it.each([undefined, 200_000])('prices the native window even with local ceiling %s', async cap => {
     // This is the signal every observed live route actually sends. The catalog
     // entry advertises a 1,000,000-token window, so 2.5% is 25,000 input tokens.
     respond = () => okResponse(
@@ -307,7 +370,11 @@ describe('Kiro request identity and generation options', () => {
       ),
     )
     const chunks: { type: string }[] = []
-    for await (const chunk of adapter().stream({
+    const config = connection()
+    if (cap !== undefined) config.maxContextWindow = cap
+    const instance = adapter(config)
+    expect((await instance.resolveModel('kiro', 'claude-opus-5')).context?.contextWindow).toBe(cap ?? 1_000_000)
+    for await (const chunk of instance.stream({
       provider: 'kiro',
       model: 'claude-opus-5',
       messages: [user('hello')],

@@ -8,7 +8,7 @@
  * @module dsh-kiro/adapter
  */
 import { LlmAdapter } from '@deepseek-ai/dsh-llm';
-import type { GenerateOptions, LlmModelInfo, LlmProviderInfo, LlmResolvedModelInfo, ModelModality, ResolvedRetryPolicy, StreamChunk } from '@deepseek-ai/dsh-llm';
+import type { GenerateOptions, PreparedAdapterCall, LlmModelInfo, LlmProviderInfo, LlmResolvedModelInfo, ModelModality, ResolvedRetryPolicy, StreamChunk } from '@deepseek-ai/dsh-llm';
 import type { ImageAttachmentRef, ImageMediaType, ImageRequestTarget } from '@deepseek-ai/dsh-attachment';
 import type { RequestDefaults } from './serialize.ts';
 import type { KiroToken } from './auth.ts';
@@ -113,6 +113,10 @@ export interface KiroConnectionOptions {
 }
 /** Constructor options: the operation-local resolution hooks the plugin owns. */
 export interface KiroAdapterOptions {
+    /** Cancel background discovery when this registration is unloaded. */
+    lifetime?: AbortSignal;
+    /** Incremented when the active account or catalog is invalidated. */
+    catalogGeneration?: () => number;
     /** Current validated connection facts; called once per operation. */
     options: () => KiroConnectionOptions;
     /**
@@ -202,8 +206,13 @@ export declare class KiroAdapter extends LlmAdapter {
     constructor(config: KiroAdapterOptions);
     providerInfo(provider: string): LlmProviderInfo;
     providerRetryPolicy(_provider: string): ResolvedRetryPolicy;
+    imageRequestTarget(_provider: string, _model: string, image: ImageAttachmentRef): ImageRequestTarget;
     listModels(provider: string): Promise<readonly LlmModelInfo[]>;
-    resolveModel(provider: string, model: string, _signal?: AbortSignal): Promise<LlmResolvedModelInfo>;
+    private snapshot;
+    resolveModel(provider: string, model: string, signal?: AbortSignal): Promise<LlmResolvedModelInfo>;
+    prepareCall(provider: string, model: string, signal?: AbortSignal): Promise<PreparedAdapterCall>;
+    private metadata;
     stream(options: GenerateOptions): AsyncIterable<StreamChunk>;
+    private streamSnapshot;
     private request;
 }

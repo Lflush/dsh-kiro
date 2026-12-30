@@ -463,7 +463,9 @@ export function apply(ctx: Context, config: Config): void {
     }
   }
   options()
-  void refreshKiroClientVersion(options().proxyUrl)
+  const lifetime = new AbortController()
+  ctx.effect(() => () => lifetime.abort('Kiro plugin unloaded'), 'dsh-kiro: cancel background requests')
+  void refreshKiroClientVersion(options().proxyUrl, undefined, lifetime.signal)
 
   const managedDirectory = credentialDirectory()
   const tokenResolver = (connection: KiroConnectionOptions, signal: AbortSignal) =>
@@ -489,6 +491,8 @@ export function apply(ctx: Context, config: Config): void {
   const credits = new KiroCreditLedger(creditDirectory())
   const adapter = new KiroAdapter({
     options,
+    lifetime: lifetime.signal,
+    catalogGeneration: () => discovery.generation,
     resolveToken: tokenResolver,
     discoverModels: async (connection, signal) => {
       try {
@@ -496,6 +500,7 @@ export function apply(ctx: Context, config: Config): void {
         await modelSettings.mergeCatalog(models)
         return models
       } catch (error: unknown) {
+        lifetime.signal.throwIfAborted()
         ctx.logger.warn('dsh-kiro: live model discovery failed; using the configured catalog')
         ctx.logger.warn(error)
         return connection.models

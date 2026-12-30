@@ -18,6 +18,7 @@
  * @module dsh-kiro/translate
  */
 import type { FinishReason, StreamChunk, TokenUsage } from '@deepseek-ai/dsh-llm';
+import type { ToolNameIndex } from './tool-names.ts';
 import type { WireFrame, WireStopDetails } from './types.ts';
 /**
  * Withhold a visible response that may turn out to be nothing but the legacy
@@ -111,9 +112,10 @@ export declare function finishReasonOf(reason: string | undefined, details: Wire
 /**
  * Translate decoded frames into harness chunks.
  * @param frames - decoded event-stream frames in arrival order.
+ * @param toolNames - aliases from this request, restored before the first named delta.
  * @returns deltas as they arrive, every `block-end`, exact terminal `usage`
  *   when supplied by Kiro, then one `finish`.
  * @throws `LlmError` for an in-band service exception frame or a malformed payload.
  */
-export declare function translate(frames: AsyncIterable<WireFrame>, contextWindow?: number, onMetering?: (credits: number) => void): AsyncGenerator<StreamChunk>;
+export declare function translate(frames: AsyncIterable<WireFrame>, contextWindow?: number, onMetering?: (credits: number) => void, toolNames?: ToolNameIndex): AsyncGenerator<StreamChunk>;
 export {};

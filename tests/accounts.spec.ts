@@ -227,7 +227,8 @@ describe('KiroAccountStore', () => {
     await expect(store.snapshot()).rejects.toMatchObject({ code: 'INVALID_ACCOUNT_STORE' })
   })
 
-  it('refuses an account document another user could read', async () => {
+  // Windows exposes no POSIX group/other permission bits via chmod/stat.
+  it.skipIf(process.platform === 'win32')('refuses an account document another user could read', async () => {
     const path = await directory()
     const store = new KiroAccountStore(path)
     await store.upsert({ credential: credential('a', 'r') })
@@ -237,7 +238,7 @@ describe('KiroAccountStore', () => {
     expect(mode).toBe(0o644)
   })
 
-  it('writes the document owner-only', async () => {
+  it.skipIf(process.platform === 'win32')('writes the document owner-only', async () => {
     const path = await directory()
     const store = new KiroAccountStore(path)
     await store.upsert({ credential: credential('a', 'r') })

@@ -96,6 +96,18 @@ describe('Kiro model discovery', () => {
     })).toEqual({ levels: ['low', 'max'], schemaPath: 'reasoning' })
   })
 
+  it('drops an old account response after a switch', async () => {
+    const discovery = new KiroModelDiscovery({
+      resolveToken: async () => ({ accessToken: 'fake', region: 'us-east-1', expiresAt: 0, authMethod: 'api_key' }),
+      requestJson: async () => {
+        discovery.clear()
+        return { status: 200, body: { models: [{ modelId: 'old' }] } }
+      },
+    })
+    await expect(discovery.list(connection, new AbortController().signal)).rejects.toMatchObject({ code: 'ABORTED' })
+    expect(discovery.current(connection)).toBeUndefined()
+  })
+
   it('calls ListAvailableModels with auth and profile, then caches the account catalog', async () => {
     const request = vi.fn().mockResolvedValue({
       status: 200,

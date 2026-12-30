@@ -1,7 +1,8 @@
 {
   "name": "dsh-kiro",
   "description": "Kiro provider for DeepSeek Harness with multi-method login, usage, model controls, and token/profile refresh",
-  "version": "0.1.25",
+  "version": "0.1.26",
+  "packageManager": "pnpm@11.28.5",
   "type": "module",
   "license": "MIT",
   "author": {
@@ -73,25 +74,25 @@
   },
   "engines": {
     "node": "^22.19 || >=24",
-    "dsh": ">=0.3.0-alpha.1 <0.4.0-0"
+    "dsh": "^0.3.0-rc.2 || ^0.4.0-rc.2"
   },
   "scripts": {
     "build": "tsc -b tsconfig.json && tsdown",
-    "check": "npm run typecheck && npm test && npm run build && node --check client/index.cjs && node --check bin/kiro-login.mjs",
-    "pack:dist": "mkdir -p dist && npm pack --pack-destination dist",
-    "typecheck": "tsc -b tsconfig.json --noEmit false --emitDeclarationOnly",
+    "check": "tsc -b tsconfig.json && tsdown && node --check lib/index.js && node --check client/index.cjs && node --check bin/kiro-login.mjs && vitest run",
+    "pack:dist": "pnpm pack --pack-destination dist",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "pnpm run build"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.1",
-    "@deepseek-ai/dsh-attachment": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-home-paths": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-host-webserver": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-llm": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-settings": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-timeout": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-util-values": "^0.3.0-alpha.1"
+    "@deepseek-ai/dsh-attachment": "^0.3.0-rc.2 || ^0.4.0-rc.2",
+    "@deepseek-ai/dsh-home-paths": "^0.3.0-rc.2 || ^0.4.0-rc.2",
+    "@deepseek-ai/dsh-host-webserver": "^0.3.0-rc.2 || ^0.4.0-rc.2",
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.2 || ^0.4.0-rc.2",
+    "@deepseek-ai/dsh-settings": "^0.3.0-rc.2 || ^0.4.0-rc.2",
+    "@deepseek-ai/dsh-timeout": "^0.3.0-rc.2 || ^0.4.0-rc.2",
+    "@deepseek-ai/dsh-util-values": "^0.3.0-rc.2 || ^0.4.0-rc.2"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": {
@@ -114,22 +115,22 @@
     }
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "^3.18.1"
+    "@deepseek-ai/schemastery": "~3.21.0"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "^4.2.0",
-    "@deepseek-ai/cordis-plugin-loader": "^1.2.0",
-    "@deepseek-ai/cosmokit": "^1.10.0",
-    "@deepseek-ai/dsh-attachment": "0.3.0-rc.2",
-    "@deepseek-ai/dsh-home-paths": "0.3.0-rc.2",
-    "@deepseek-ai/dsh-host-webserver": "0.3.0-rc.2",
-    "@deepseek-ai/dsh-llm": "0.3.0-rc.2",
-    "@deepseek-ai/dsh-settings": "0.3.0-rc.2",
-    "@deepseek-ai/dsh-timeout": "0.3.0-rc.2",
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/cordis-plugin-loader": "1.3.0",
+    "@deepseek-ai/cosmokit": "1.11.0",
+    "@deepseek-ai/dsh-attachment": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-home-paths": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-host-webserver": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-llm": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-settings": "0.4.0-rc.2",
+    "@deepseek-ai/dsh-timeout": "0.4.0-rc.2",
     "@types/node": "^22.10.0",
     "tsdown": "^0.15.6",
     "typescript": "^5.7.3",
     "vitest": "^4.1.8",
-    "@deepseek-ai/dsh-util-values": "0.3.0-rc.2"
+    "@deepseek-ai/dsh-util-values": "0.4.0-rc.2"
   }
 }

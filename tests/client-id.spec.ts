@@ -20,6 +20,19 @@ describe('kiro client version identifier', () => {
     expect(resolveAdapterOptions({ clientVersion: '   ' }).clientVersion).toBeUndefined()
   })
 
+  it('ignores a delayed metadata response after unloading the plugin', async () => {
+    const lifetime = new AbortController()
+    const before = kiroUserAgent()
+    let cancelled = false
+    await refreshKiroClientVersion(undefined, async (_url, _headers, _proxy, signal) => {
+      lifetime.abort()
+      cancelled = signal.aborted
+      return { status: 200, body: { currentRelease: '9.9.9' } }
+    }, lifetime.signal)
+    expect(cancelled).toBe(true)
+    expect(kiroUserAgent()).toBe(before)
+  })
+
   it('updates the fallback client version from Kiro release metadata and ignores invalid payloads', async () => {
     await refreshKiroClientVersion(
       'http://proxy.example:8080',

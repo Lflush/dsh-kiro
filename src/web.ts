@@ -259,6 +259,8 @@ async function modelPayload(
 export function registerWebApi(ctx: Context, dependencies: WebDependencies): void {
   let login: LoginFlow | undefined
   let loginController: AbortController | undefined
+  let lifetime = new AbortController()
+  const deadline = (ms: number) => AbortSignal.any([lifetime.signal, AbortSignal.timeout(ms)])
 
   /** The multi-account store this API manages. */
   const accountStore = (): KiroAccountStore => new KiroAccountStore(dependencies.managedDirectory)
@@ -330,6 +332,7 @@ export function registerWebApi(ctx: Context, dependencies: WebDependencies): voi
         ctx.logger.warn('dsh-kiro: profile ARN discovery after login failed: ' + safeError(error))
       }
     }
+    signal.throwIfAborted()
     const saved = await saveManagedCredentials(dependencies.managedDirectory, complete, target)
     dependencies.discovery.clear()
     dependencies.usage.clear()
@@ -468,7 +471,7 @@ export function registerWebApi(ctx: Context, dependencies: WebDependencies): voi
     loginController?.abort('importing Kiro credentials')
     loginController = undefined
     const connection = dependencies.options()
-    const signal = AbortSignal.timeout(30_000)
+    const signal = deadline(30_000)
     const method = requiredText(body.method, 'Kiro import method')
     let credentials: ManagedCredentials
     // What the import proved on the wire, so the page can confirm the credential
@@ -522,6 +525,7 @@ export function registerWebApi(ctx: Context, dependencies: WebDependencies): voi
 
   ctx.inject(['webServer'], (webCtx) => {
     webCtx.effect(() => {
+      lifetime = new AbortController()
       const dispose = webCtx.webServer.register({
         kind: 'prefix',
         path: '/kiro/api',
@@ -663,7 +667,7 @@ export function registerWebApi(ctx: Context, dependencies: WebDependencies): voi
             }
             if (path === 'models/refresh' && request.method === 'POST') {
               const connection = dependencies.options()
-              const models = await dependencies.discovery.list(connection, AbortSignal.timeout(15_000), true)
+              const models = await dependencies.discovery.list(connection, deadline(15_000), true)
               await dependencies.modelSettings.mergeCatalog(models)
               emitUpdated()
               sendJson(response, 200, {
@@ -676,7 +680,7 @@ export function registerWebApi(ctx: Context, dependencies: WebDependencies): voi
               const connection = dependencies.options()
               const usage = await dependencies.usage.get(
                 connection,
-                AbortSignal.timeout(15_000),
+                deadline(15_000),
                 request.method === 'POST',
               )
               sendJson(response, 200, { ok: true, value: usage })
@@ -713,6 +717,7 @@ export function registerWebApi(ctx: Context, dependencies: WebDependencies): voi
         },
       })
       return () => {
+        lifetime.abort('dsh-kiro web API disposed')
         loginController?.abort('dsh-kiro web API disposed')
         dispose()
       }

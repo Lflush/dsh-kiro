@@ -1,0 +1,50 @@
+name: DSH compatibility
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        dsh: ['0.3.0-rc.2', '0.3.0-rc.5', '0.4.0-rc.2']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      DSH_VERSION: ${{ matrix.dsh }}
+      KIRO_LIVE: '0'
+      DSH_SESSIONS: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - name: Install locked release SDK
+        if: startsWith(matrix.dsh, '0.4.')
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Select matching legacy SDK and peers in the disposable checkout
+        if: startsWith(matrix.dsh, '0.3.')
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          const p = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+          const version = process.env.DSH_VERSION
+          const patch = version.endsWith('.5') ? 1 : 0
+          const dev = p.devDependencies
+          for (const name of Object.keys(dev)) if (name.startsWith('@deepseek-ai/dsh-')) dev[name] = version
+          dev['@deepseek-ai/cordis'] = `4.2.${patch}`
+          dev['@deepseek-ai/cordis-plugin-loader'] = `1.2.${patch}`
+          dev['@deepseek-ai/cosmokit'] = `1.10.${patch}`
+          p.dependencies['@deepseek-ai/schemastery'] = `3.20.${patch}`
+          fs.writeFileSync('package.json', JSON.stringify(p))
+          JS
+          pnpm install --no-frozen-lockfile --ignore-scripts
+      - run: pnpm run check
+      - name: Check the committed Git install bundle
+        if: startsWith(matrix.dsh, '0.4.') && runner.os == 'Linux'
+        run: git diff --exit-code -- lib

@@ -150,7 +150,9 @@ describe('managed credentials', () => {
       region: 'eu-central-1',
     })
     const tokenFile = join(directory, 'kiro-auth-token.json')
-    expect((await stat(tokenFile)).mode & 0o777).toBe(0o600)
+    const info = await stat(tokenFile)
+    expect(info.isFile()).toBe(true)
+    if (process.platform !== 'win32') expect(info.mode & 0o777).toBe(0o600)
     await expect(resolveTokenFromDirectories([directory], {
       expiryBufferMs: 0,
       fetchJson: async () => { throw new Error('refresh should not run') },

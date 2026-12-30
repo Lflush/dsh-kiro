@@ -71,6 +71,8 @@ export declare class KiroModelDiscovery {
     private readonly profileRequestJson;
     private readonly cacheTtlMs;
     private readonly cache;
+    private epoch;
+    get generation(): number;
     constructor(options: KiroModelDiscoveryOptions);
     private key;
     /** Drop all cached discovery results after login or logout. */

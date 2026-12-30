@@ -17,4 +17,4 @@ export declare function kiroUserAgent(overrideVersion?: string): string;
  * Refresh the fallback Kiro IDE version from Kiro's public release metadata feed.
  * Best-effort: any transport or parse failure keeps the current version intact.
  */
-export declare function refreshKiroClientVersion(proxyUrl: string | undefined, request?: typeof getJson): Promise<void>;
+export declare function refreshKiroClientVersion(proxyUrl: string | undefined, request?: typeof getJson, lifetime?: AbortSignal): Promise<void>;

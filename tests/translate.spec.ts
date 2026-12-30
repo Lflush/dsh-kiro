@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { EMPTY_RESPONSE_CODE } from '@deepseek-ai/dsh-llm'
 import type { StreamChunk } from '@deepseek-ai/dsh-llm'
 import { decodeFrames } from '../src/eventstream.ts'
+import { serializeRequest } from '../src/serialize.ts'
+import { toolNameIndex } from '../src/tool-names.ts'
 import { TextRouter, translate } from '../src/translate.ts'
 import type { WireFrame } from '../src/types.ts'
 import { chunked, frame, join, metadataFrame, textFrame, toolFrame } from './frames.ts'
@@ -153,6 +155,36 @@ describe('translate', () => {
       block: { type: 'tool-call', id: 'tool-1', name: 'get_weather', arguments: '{"city": "Beijing"}' },
     })
     expect(chunks.at(-1)).toEqual({ type: 'finish', reason: { kind: 'tool-calls' } })
+  })
+
+  it('restores the request’s MCP aliases for interleaved deltas and final calls only', async () => {
+    const name = 'mcp__context7__query-docs'
+    const literal = toolNameIndex([{ name }]).toWire.get(name)!
+    const tools = [name, literal].map(key => ({ name: key, description: 'docs', parameters: {} }))
+    const options = {
+      provider: 'kiro', model: 'auto', tools,
+      messages: [{ role: 'user' as const, content: [{ type: 'text' as const, text: 'docs?' }] }],
+    }
+    const names = toolNameIndex(tools, options.messages)
+    const request = serializeRequest(options, {}, 'conv', undefined, undefined, undefined, undefined, names)
+    const current = request.conversationState.currentMessage.userInputMessage
+    const alias = current.userInputMessageContext?.tools?.[0]?.toolSpecification.name
+    expect(alias).not.toBe(literal)
+    const buffer = join(
+      toolFrame({ name: alias, toolUseId: 'a', input: '{"q":' }),
+      toolFrame({ name: literal, toolUseId: 'b', input: '{}' }),
+      toolFrame({ toolUseId: 'a', input: '1}' }),
+      toolFrame({ name: alias, toolUseId: 'a', stop: true }),
+      toolFrame({ name: 'unknown', toolUseId: 'c', input: '{}' }),
+    )
+    const chunks = await collect(translate(decodeFrames(chunked(buffer, 3)), undefined, undefined, names))
+    expect(chunks.filter(c => c.type === 'tool-call-delta').map(c => c.name))
+      .toEqual([name, literal, name, name, 'unknown'])
+    expect(chunks.filter(c => c.type === 'block-end').map(c => c.block)).toEqual([
+      { type: 'tool-call', id: 'a', name, arguments: '{"q":1}' },
+      { type: 'tool-call', id: 'b', name: literal, arguments: '{}' },
+      { type: 'tool-call', id: 'c', name: 'unknown', arguments: '{}' },
+    ])
   })
 
   it('keeps parallel tool calls in separate blocks', async () => {

@@ -246,6 +246,7 @@ export class KiroUsageService {
   private readonly postRequest: UsagePostRequest
   private readonly cacheTtlMs: number
   private readonly cache = new Map<string, CacheEntry>()
+  private epoch = 0
 
   constructor(private readonly options: KiroUsageServiceOptions) {
     this.getRequest = options.getRequest ?? getJson
@@ -258,6 +259,7 @@ export class KiroUsageService {
   }
 
   clear(): void {
+    this.epoch++
     this.cache.clear()
   }
 
@@ -275,7 +277,10 @@ export class KiroUsageService {
     signal: AbortSignal,
     force = false,
   ): Promise<KiroUsage> {
+    const epoch = this.epoch
     const token = await this.options.resolveToken(connection, signal)
+    signal.throwIfAborted()
+    if (epoch !== this.epoch) throw new LlmError('Kiro account changed during usage refresh', 'ABORTED')
     const key = this.key(connection, token)
     const cached = this.cache.get(key)
     if (!force && cached !== undefined && cached.expiresAt > Date.now()) return cached.usage
@@ -323,13 +328,15 @@ export class KiroUsageService {
     for (const attempt of attempts) {
       try {
         const response = await attempt()
+        if (epoch !== this.epoch) throw new LlmError('Kiro account changed during usage refresh', 'ABORTED')
+        signal.throwIfAborted()
         lastStatus = response.status
         if (response.status !== 200) continue
         const usage = parseKiroUsage(response.body)
         this.cache.set(key, { expiresAt: Date.now() + this.cacheTtlMs, usage })
         return usage
       } catch (error: unknown) {
-        if (signal.aborted) throw error
+        if (signal.aborted || epoch !== this.epoch) throw error
         lastError = error
       }
     }

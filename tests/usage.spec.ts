@@ -32,6 +32,18 @@ const response = {
 }
 
 describe('Kiro usage', () => {
+  it('does not repopulate a cleared account cache from a delayed reply', async () => {
+    const service = new KiroUsageService({
+      resolveToken: async () => ({ accessToken: 'fake', region: 'us-east-1', expiresAt: 0, authMethod: 'api_key' }),
+      getRequest: async () => {
+        service.clear()
+        return { status: 200, body: response }
+      },
+    })
+    await expect(service.get(connection, new AbortController().signal)).rejects.toMatchObject({ code: 'ABORTED' })
+    expect(service.current(connection)).toBeUndefined()
+  })
+
   it('parses plan, precision credits, reset dates, and active welcome bonuses', () => {
     expect(parseKiroUsage(response, 1_700_000_000_000)).toEqual({
       plan: 'Kiro Pro',

@@ -22,8 +22,8 @@ import {
   userAgent,
 } from '@deepseek-ai/dsh-llm'
 import type {
-  ContentBlock,
   GenerateOptions,
+  PreparedAdapterCall,
   LlmModelInfo,
   LlmProviderInfo,
   LlmResolvedModelInfo,
@@ -31,13 +31,13 @@ import type {
   ResolvedRetryPolicy,
   StreamChunk,
 } from '@deepseek-ai/dsh-llm'
-import { requestImageDimensions } from '@deepseek-ai/dsh-attachment'
-import type { AttachmentId, ImageAttachmentRef, ImageMediaType, ImageRequestTarget } from '@deepseek-ai/dsh-attachment'
+import type { ImageAttachmentRef, ImageMediaType, ImageRequestTarget } from '@deepseek-ai/dsh-attachment'
 import { idleWatchdog, timeoutOf } from '@deepseek-ai/dsh-timeout'
 import { kiroUserAgent } from './client-id.ts'
 import { decodeFrames } from './eventstream.ts'
 import { serializeRequest } from './serialize.ts'
-import type { WireImageBlock } from './types.ts'
+import { toolNameIndex } from './tool-names.ts'
+import { imageTarget, projectKiroImages, prepareImages, imageOffloadFailure } from './images.ts'
 import type { RequestDefaults } from './serialize.ts'
 import { post } from './transport.ts'
 import { translate } from './translate.ts'
@@ -210,6 +210,10 @@ export interface KiroConnectionOptions {
 
 /** Constructor options: the operation-local resolution hooks the plugin owns. */
 export interface KiroAdapterOptions {
+  /** Cancel background discovery when this registration is unloaded. */
+  lifetime?: AbortSignal
+  /** Incremented when the active account or catalog is invalidated. */
+  catalogGeneration?: () => number
   /** Current validated connection facts; called once per operation. */
   options: () => KiroConnectionOptions
   /**
@@ -259,91 +263,6 @@ export function kiroTokenTypeHeaders(token: KiroToken): Record<string, string> {
   if (token.authMethod === 'api_key') return { TokenType: 'API_KEY' }
   if (token.authMethod === 'external_idp') return { TokenType: 'EXTERNAL_IDP' }
   return {}
-}
-
-/**
- * Request-image budget for a Kiro turn.
- *
- * Kiro's catalog states token limits and cache checkpoints but says nothing
- * about image bounds, so these follow the service its models run behind:
- * 8000x8000 is the documented per-image dimension ceiling, and 3.75 MB is the
- * encoded-byte ceiling. Both are applied before base64 expansion, which is what
- * the wire actually carries.
- */
-const IMAGE_MAX_PIXELS = 8000 * 8000
-const IMAGE_MAX_BYTES = 3_750_000
-
-/** Media types Kiro's `ImageFormat` enum accepts, mapped to its own spelling. */
-const IMAGE_FORMATS = new Map<ImageMediaType, WireImageBlock['format']>([
-  ['image/png', 'png'],
-  ['image/jpeg', 'jpeg'],
-  ['image/gif', 'gif'],
-  ['image/webp', 'webp'],
-])
-
-/**
- * Collect every image reference in one request so each is read exactly once
- * however often it is repeated.
- * @param content - blocks from one message.
- * @param refs - accumulator keyed by attachment id.
- */
-function collectImageRefs(
-  content: readonly ContentBlock[],
-  refs: Map<AttachmentId, ImageAttachmentRef>,
-): void {
-  for (const block of content) {
-    if (block.type === 'image') refs.set(block.attachment.attachmentId, block.attachment)
-  }
-}
-
-/**
- * Read and re-encode every request image into Kiro's wire shape.
- *
- * Returned as a map so serialization stays synchronous and the bytes for one
- * attachment are fetched once no matter how many turns repeat it.
- * @param options - the harness request.
- * @param store - the attachment store, when the profile mounts one.
- * @param signal - request cancellation.
- * @returns wire image blocks by attachment id; empty when the request has none.
- * @throws `LlmError('UNSUPPORTED_CONTENT')` for a media type Kiro cannot accept.
- */
-async function prepareImages(
-  options: GenerateOptions,
-  store: AttachmentStore | undefined,
-  signal: AbortSignal,
-): Promise<Map<AttachmentId, WireImageBlock>> {
-  const refs = new Map<AttachmentId, ImageAttachmentRef>()
-  for (const message of options.messages) collectImageRefs(message.content, refs)
-  const prepared = new Map<AttachmentId, WireImageBlock>()
-  if (refs.size === 0) return prepared
-  if (store === undefined) {
-    throw new LlmError(
-      'Kiro cannot send images because this profile mounts no attachment service.',
-      'UNSUPPORTED_CONTENT',
-    )
-  }
-  for (const [id, ref] of refs) {
-    // The store takes exact target dimensions; the pixel ceiling is projected
-    // onto them here, as the bundled routes do.
-    const version = await store.readImageRequest(
-      ref,
-      {
-        ...requestImageDimensions(ref.width, ref.height, IMAGE_MAX_PIXELS),
-        maxImageBytes: IMAGE_MAX_BYTES,
-        imageTargetBytes: IMAGE_MAX_BYTES,
-      },
-      signal,
-    )
-    const format = IMAGE_FORMATS.get(version.mediaType)
-    if (format === undefined) {
-      throw new LlmError(
-        `Kiro accepts png, jpeg, gif and webp images; ${ref.mediaType} is not one of them.`,
-        'UNSUPPORTED_CONTENT',
-      )
-    }
-    prepared.set(id, { format, source: { bytes: Buffer.from(version.data).toString('base64') } })
-  }
-  return prepared
 }
 
 /**
@@ -477,6 +396,12 @@ export function conversationIdFor(sessionId?: string): string {
   ].join('-')
 }
 
+interface RequestSnapshot {
+  connection: KiroConnectionOptions
+  selected: KiroCatalogModel | undefined
+  generation: number | undefined
+}
+
 /**
  * The Kiro adapter. One instance serves the whole route: the harness model
  * name is the wire `modelId`, so adding a Kiro model is configuration rather
@@ -495,25 +420,49 @@ export class KiroAdapter extends LlmAdapter {
     return this.config.options().retryPolicy
   }
 
+  override imageRequestTarget(_provider: string, _model: string, image: ImageAttachmentRef): ImageRequestTarget {
+    return imageTarget(image)
+  }
+
   override async listModels(provider: string): Promise<readonly LlmModelInfo[]> {
     const connection = this.config.options()
+    const timeout = AbortSignal.timeout(10_000)
+    const signal = this.config.lifetime ? AbortSignal.any([timeout, this.config.lifetime]) : timeout
     const discovered = this.config.discoverModels === undefined
       ? connection.models
-      : await this.config.discoverModels(connection, AbortSignal.timeout(10_000))
+      : await this.config.discoverModels(connection, signal)
     const models = this.config.selectModels === undefined
       ? discovered
       : await this.config.selectModels(discovered)
     return models.map(model => modelInfo(provider, model, true))
   }
 
-  override resolveModel(
-    provider: string,
-    model: string,
-    _signal?: AbortSignal,
-  ): Promise<LlmResolvedModelInfo> {
+  private snapshot(model: string): RequestSnapshot {
     const connection = this.config.options()
     const catalog = this.config.currentModels?.(connection) ?? connection.models
-    const configured = catalog.find(entry => entry.id === model)
+    return { connection, selected: catalog.find(entry => entry.id === model), generation: this.config.catalogGeneration?.() }
+  }
+
+  override async resolveModel(provider: string, model: string, signal?: AbortSignal): Promise<LlmResolvedModelInfo> {
+    signal?.throwIfAborted()
+    return this.metadata(provider, model, this.snapshot(model))
+  }
+
+  override async prepareCall(provider: string, model: string, signal?: AbortSignal): Promise<PreparedAdapterCall> {
+    signal?.throwIfAborted()
+    const snapshot = this.snapshot(model)
+    return {
+      model: this.metadata(provider, model, snapshot),
+      stream: options => {
+        if (options.provider !== provider || options.model !== model) {
+          throw new LlmError('Kiro prepared route changed before dispatch', 'INVALID_PREPARED_CALL')
+        }
+        return this.streamSnapshot(options, snapshot)
+      },
+    }
+  }
+
+  private metadata(provider: string, model: string, { connection, selected: configured }: RequestSnapshot): LlmResolvedModelInfo {
     const thinking = connection.defaults.thinking !== 'disabled' && (configured?.thinking ?? true)
     const discoveredEfforts = configured?.reasoningEfforts
     const efforts: readonly string[] = discoveredEfforts ?? (thinking ? LEGACY_REASONING_EFFORTS : ['off'])
@@ -524,7 +473,7 @@ export class KiroAdapter extends LlmAdapter {
           && efforts.includes(configured.defaultReasoningEffort)
         ? configured.defaultReasoningEffort
         : efforts.includes('high') ? 'high' : efforts[0] ?? 'off'
-    return Promise.resolve({
+    return {
       ...configured === undefined
         ? { provider, id: model, name: model, inputModalities: ['text' as const] }
         : modelInfo(provider, configured),
@@ -533,20 +482,21 @@ export class KiroAdapter extends LlmAdapter {
       reasoning: thinking
         ? { efforts: effortInfo(efforts), defaultEffort: ReasoningEffortId(defaultEffort) }
         : { efforts: OFF_ONLY_REASONING_EFFORTS, defaultEffort: OFF },
-    })
+    }
   }
 
   async * stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
-    // One resolution per stream call: connection facts and the token freeze
-    // here and hold for the whole request, so an in-flight stream never
-    // observes a configuration change and the next call re-resolves.
-    const connection = this.config.options()
+    yield* this.streamSnapshot(options, this.snapshot(options.model))
+  }
+
+  private async * streamSnapshot(options: GenerateOptions, snapshot: RequestSnapshot): AsyncIterable<StreamChunk> {
+    const { connection } = snapshot
     const consumer = new AbortController()
     const upstream = options.signal === undefined
       ? consumer.signal
       : AbortSignal.any([options.signal, consumer.signal])
     using watchdog = idleWatchdog(upstream, connection.streamIdleTimeoutMs, STREAM_IDLE_TIMEOUT_CODE)
-    const iterator = this.request(options, watchdog.signal, connection, () => { watchdog.pulse() })[Symbol.asyncIterator]()
+    const iterator = this.request(options, watchdog.signal, snapshot, () => { watchdog.pulse() })[Symbol.asyncIterator]()
     let exhausted = false
     try {
       while (true) {
@@ -585,9 +535,18 @@ export class KiroAdapter extends LlmAdapter {
   private async * request(
     options: GenerateOptions,
     signal: AbortSignal,
-    connection: KiroConnectionOptions,
+    { connection, selected, generation }: RequestSnapshot,
     onActivity: () => void,
   ): AsyncIterable<StreamChunk> {
+    // Resolve credentials lazily, but never send a prepared call under a newly
+    // selected account. Recheck after asynchronous token and image preparation.
+    const checkGeneration = () => {
+      signal.throwIfAborted()
+      if (generation !== this.config.catalogGeneration?.()) {
+        throw new LlmError('Kiro account or catalog changed; prepare the request again', 'INVALID_PREPARED_CALL')
+      }
+    }
+    checkGeneration()
     const token = await this.config.resolveToken(connection, signal)
     const profileArn = connection.profileArn ?? token.profileArn
     const region = profileArn === undefined
@@ -596,8 +555,6 @@ export class KiroAdapter extends LlmAdapter {
     const url = kiroRequestEndpoint(token, region)
     // Prepared before the transport call so a serialization failure keeps its
     // own diagnosis instead of being relabeled a transport failure.
-    const catalog = this.config.currentModels?.(connection) ?? connection.models
-    const selected = catalog.find(model => model.id === options.model)
     const nativeEffort = selected?.effortSchemaPath === undefined
       || selected.reasoningEfforts === undefined
       ? undefined
@@ -611,7 +568,8 @@ export class KiroAdapter extends LlmAdapter {
     // Capability before bytes: a model the catalog says is text-only must be
     // refused here rather than have the service reject the whole turn, and the
     // harness's own gate reads the same `inputModalities` this reports.
-    const requestHasImages = options.messages.some(message => contentHasImage(message.content))
+    const projected = projectKiroImages(options)
+    const requestHasImages = projected.messages.some(message => contentHasImage(message.content))
     if (requestHasImages && selected?.inputModalities?.includes('image') !== true) {
       throw new LlmError(
         `Kiro model "${options.model}" does not accept images.`,
@@ -619,10 +577,12 @@ export class KiroAdapter extends LlmAdapter {
       )
     }
     const images = requestHasImages
-      ? await prepareImages(options, this.config.resolveAttachments?.(), signal)
+      ? await prepareImages(projected, this.config.resolveAttachments?.(), signal)
       : undefined
+    checkGeneration()
+    const toolNames = toolNameIndex(projected.tools, projected.messages)
     const body = JSON.stringify(serializeRequest(
-      options,
+      projected,
       connection.defaults,
       conversationIdFor(options.sessionId),
       profileArn,
@@ -631,6 +591,7 @@ export class KiroAdapter extends LlmAdapter {
         ? undefined
         : { maxTokensBounds: selected.maxTokensBounds },
       images,
+      toolNames,
     ))
     const agent = kiroUserAgent(connection.clientVersion)
     const response = await post({
@@ -670,7 +631,7 @@ export class KiroAdapter extends LlmAdapter {
       const id = response.headers['x-amzn-requestid']
       throw LlmError.fromFailure({
         message,
-        code: httpErrorCode(response.status, text),
+        ...(imageOffloadFailure(response.status, text, projected.messages) ?? { code: httpErrorCode(response.status, text) }),
         status: response.status,
         ...typeof id === 'string' && id.length > 0 ? { requestId: ProviderRequestId(id) } : {},
       })
@@ -686,8 +647,9 @@ export class KiroAdapter extends LlmAdapter {
       : undefined
     yield* translate(
       decodeFrames(response.body, onActivity),
-      contextCapacity(selected?.contextWindow ?? connection.defaultContextWindow, connection),
+      selected?.contextWindow ?? connection.defaultContextWindow,
       recordCredits,
+      toolNames,
     )
   }
 }

@@ -11,6 +11,14 @@ import type { WebDependencies } from '../src/web.ts'
 
 const temporaryDirectories: string[] = []
 const originalUmask = process.umask()
+const windows = process.platform === 'win32'
+
+async function checkDirectory(path: string): Promise<void> {
+  const info = await stat(path)
+  expect(info.isDirectory()).toBe(true)
+  // The Windows implementation checks directory identity, not POSIX mode bits.
+  if (!windows) expect(info.mode & 0o777).toBe(0o700)
+}
 
 afterEach(async () => {
   process.umask(originalUmask)
@@ -43,7 +51,7 @@ describe('credential directory permissions', () => {
     await new FileModelSettingsStore(file).setEnabledModelIds(['auto'], [])
     // The model-settings writer reaches the credential directory first on a
     // fresh install, so it is the one that decides this mode.
-    expect((await stat(join(home, 'storages', 'kiro-auth'))).mode & 0o777).toBe(0o700)
+    await checkDirectory(join(home, 'storages', 'kiro-auth'))
   })
 
   it('tightens a directory the filesystem left group-writable and stores anyway', async () => {
@@ -53,10 +61,10 @@ describe('credential directory permissions', () => {
     await chmod(folder, 0o775)
     const store = new KiroAccountStore(folder)
     const added = await store.upsert({ credential: credential('one') })
-    expect((await stat(folder)).mode & 0o777).toBe(0o700)
+    await checkDirectory(folder)
     const snapshot = await store.snapshot()
     expect(snapshot.accounts.map(account => account.id)).toEqual([added.accountId])
-    expect((await stat(store.documentPath)).mode & 0o777).toBe(0o600)
+    if (!windows) expect((await stat(store.documentPath)).mode & 0o777).toBe(0o600)
   })
 
   it('leaves an owner-only directory alone', async () => {
@@ -64,7 +72,7 @@ describe('credential directory permissions', () => {
     const folder = join(path, 'kiro-auth')
     await mkdir(folder, { recursive: true, mode: 0o700 })
     await new KiroAccountStore(folder).upsert({ credential: credential('one') })
-    expect((await stat(folder)).mode & 0o777).toBe(0o700)
+    await checkDirectory(folder)
   })
 
   it('refuses a credential directory that is a symlink, without touching its target', async () => {
@@ -73,11 +81,12 @@ describe('credential directory permissions', () => {
     await mkdir(target, { recursive: true, mode: 0o700 })
     await chmod(target, 0o775)
     const link = join(path, 'kiro-auth')
-    await symlink(target, link)
+    await symlink(target, link, windows ? 'junction' : 'dir')
     await expect(new KiroAccountStore(link).upsert({ credential: credential('one') }))
       .rejects.toMatchObject({ code: 'UNSAFE_ACCOUNT_STORE' })
     // A `chmod` that followed the link would have narrowed the real directory.
-    expect((await stat(target)).mode & 0o777).toBe(0o775)
+    if (!windows) expect((await stat(target)).mode & 0o777).toBe(0o775)
+    await expect(stat(join(target, 'accounts.json'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })
 
@@ -165,7 +174,7 @@ describe('removing a credential from a group-writable directory', () => {
     expect(removed.value.value.authenticated).toBe(false)
     // The directory is owner-only afterwards, the credential is gone, and its
     // device registration went with it.
-    expect((await stat(folder)).mode & 0o777).toBe(0o700)
+    await checkDirectory(folder)
     await expect(stat(join(folder, 'kiro-auth-token.json'))).rejects.toMatchObject({ code: 'ENOENT' })
     await expect(stat(join(folder, hash + '.json'))).rejects.toMatchObject({ code: 'ENOENT' })
   })

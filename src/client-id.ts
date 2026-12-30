@@ -37,9 +37,14 @@ export function kiroUserAgent(overrideVersion?: string): string {
 export async function refreshKiroClientVersion(
   proxyUrl: string | undefined,
   request: typeof getJson = getJson,
+  lifetime?: AbortSignal,
 ): Promise<void> {
   try {
-    const response = await request(RELEASE_METADATA_URL, {}, proxyUrl, AbortSignal.timeout(5_000))
+    const timeout = AbortSignal.timeout(5_000)
+    const signal = lifetime === undefined ? timeout : AbortSignal.any([timeout, lifetime])
+    signal.throwIfAborted()
+    const response = await request(RELEASE_METADATA_URL, {}, proxyUrl, signal)
+    if (signal.aborted) return
     const latest = (response.body as { currentRelease?: unknown } | null)?.currentRelease
     if (response.status === 200 && typeof latest === 'string' && VERSION_PATTERN.test(latest)) {
       clientVersion = latest

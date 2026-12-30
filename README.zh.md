@@ -14,8 +14,10 @@
 
 ## 安装
 
+本分支面向 DSH 0.3（从 0.3.0-rc.2 起）与 0.4（从 0.4.0-rc.2 起）。日常使用建议将下方分支名替换为已验证的提交哈希。
+
 ```sh
-dsh plugin --profile web add github:dat-lequoc/dsh-kiro
+dsh plugin --profile web add github:Lflush/dsh-kiro#feat/dsh-0.4.0
 dsh --profile web
 ```
 
@@ -23,7 +25,7 @@ dsh --profile web
 
 ```sh
 cd ~/deepseek-harness
-pnpm dsh plugin --profile web add github:dat-lequoc/dsh-kiro
+pnpm dsh plugin --profile web add github:Lflush/dsh-kiro#feat/dsh-0.4.0
 pnpm dsh --profile web
 ```
 
@@ -189,7 +191,7 @@ Kiro 没有独立 system 槽位，因此 harness system prompt 会放入最早�
 `additionalModelRequestFields` 会按每个模型通过 `ListAvailableModels` 公布的 schema 校验，而该 schema 是 `additionalProperties: false`。因此适配器只发送当前模型明确公布的字段：
 
 - 推理档位写入模型声明的 `output_config.effort` 或 `reasoning.effort`。
-- 请求中的 `maxTokens` 写入 `max_tokens`，并夹到模型公布的 `minimum`/`maximum` 之间（较新的 Claude 路由目前是 1024–128000）。
+- 只要模型声明了 `max_tokens` 就能设置输出上限，不依赖思考等级。超过最大值时下调，低于模型最小值时在本地返回 `INVALID_REQUEST`，不擅自扩大预算。
 - 完全不公布 schema 的模型不会收到 `additionalModelRequestFields`，因为该成员本身会被拒绝。
 
 其余参数没有可用位置。`temperature`、`topP` 与 stop 序列不属于该操作的契约（发送未公布的属性会直接被拒绝），因此这些选项会被忽略而不是发送。
@@ -244,6 +246,10 @@ Kiro 的实时目录为 Claude 模型上报 1,000,000 token 的窗口，而 Harn
 
 ### 上限实际触发什么
 
+**DSH 0.4** 默认按 `floor(min(0.9 × W, W − 32768))` 触发压缩，必要时会调低请求输出上限。本地上限只影响上报给 DSH 的可用窗口；按 Kiro 使用率估算 token 时仍使用原生窗口或配置的后备值。
+
+**以下示例只适用于 DSH 0.3 的旧默认策略。**
+
 Harness 在 `min(W × thresholdRatio, W − O − headroom)` 处触发压缩，其中 `W` 为上报容量，`O` 为所选模型的输出预留（Kiro 的 Claude 模型为 `maxTokens` 128,000），`headroom` 默认为 65,536。对 Kiro 而言，只要窗口低于约 967,000，起决定作用的就是第二项：
 
 | `maxContextWindow` | 压缩触发点 | 保留的原文尾部 |
@@ -291,12 +297,12 @@ Kiro 可能同时按账号权益与请求出口授权模型系列。未授权出
 ## 开发
 
 ```sh
-npm install
-npm run check
-npm run pack:dist
+pnpm install --frozen-lockfile
+pnpm run check
+pnpm run pack:dist
 ```
 
-`npm run check` 会执行类型检查、keyless Vitest 测试、重建提交产物，并检查 Web client 与登录 CLI 语法。
+`pnpm run check` 会执行类型检查、重建提交产物、检查客户端与登录 CLI 语法，并默认运行离线测试。CI 面向 Windows 和 Linux，覆盖 0.3.0-rc.2、0.3.0-rc.5 和 0.4.0-rc.2。
 
 `tests/live-*.spec.ts` 中的三个探针会访问已登录的 Kiro 账号，未设置 `KIRO_LIVE=1` 时自动跳过。它们分别记录真实请求返回的流帧、验证超长请求的分类结果，并跑通两轮工具调用循环，用于对照真实账号（而非固定 fixture）核验协议契约：
 
@@ -308,9 +314,9 @@ KIRO_LIVE=1 KIRO_MODEL=claude-opus-5 KIRO_EFFORT=high npx vitest run tests/live-
 
 ## 已知限制
 
-- 图片输入目前以 `UNSUPPORTED_CONTENT` 拒绝。
+- 视觉模型支持 PNG/JPEG/GIF/WebP。保留图片超过 20 张时，长边限制为 3000 像素；遇到特定多图尺寸错误时，插件向 DSH 请求卸载旧图，已卸载的图片只发送文字占位符。
 - `temperature`、`topP` 与 stop 序列在 Kiro 的 `generateAssistantResponse` 请求中没有可用位置，会被忽略。
-- 工具名必须匹配 `^[A-Za-z][A-Za-z0-9_]{0,63}$`。
+- 不符合 Kiro 命名要求的工具会自动映射为稳定别名，返回时恢复原名；不允许重复声明同名工具。
 - 不支持 SOCKS 代理。
 
 ## 致谢

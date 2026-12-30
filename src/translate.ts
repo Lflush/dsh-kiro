@@ -20,6 +20,7 @@
 
 import { CONTEXT_WINDOW_EXCEEDED_CODE, ToolCallId, ToolCallId as CallId, EMPTY_RESPONSE_CODE, LlmError } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock, FinishReason, StreamChunk, TokenUsage } from '@deepseek-ai/dsh-llm'
+import type { ToolNameIndex } from './tool-names.ts'
 import type {
   WireAssistantResponseEvent,
   WireContextUsageEvent,
@@ -414,6 +415,7 @@ export function finishReasonOf(
 /**
  * Translate decoded frames into harness chunks.
  * @param frames - decoded event-stream frames in arrival order.
+ * @param toolNames - aliases from this request, restored before the first named delta.
  * @returns deltas as they arrive, every `block-end`, exact terminal `usage`
  *   when supplied by Kiro, then one `finish`.
  * @throws `LlmError` for an in-band service exception frame or a malformed payload.
@@ -422,6 +424,7 @@ export async function* translate(
   frames: AsyncIterable<WireFrame>,
   contextWindow?: number,
   onMetering?: (credits: number) => void,
+  toolNames?: ToolNameIndex,
 ): AsyncGenerator<StreamChunk> {
   const router = new TextRouter()
   const guard = new LegacyMarkerGuard()
@@ -511,7 +514,7 @@ export async function* translate(
           toolBlocks.set(event.toolUseId, block)
           yield { type: 'block-start', index: block.index, blockType: 'tool-call' }
         }
-        if (event.name !== undefined) block.name = event.name
+        if (event.name !== undefined) block.name = toolNames?.fromWire.get(event.name) ?? event.name
         const fragment = event.input ?? ''
         block.text += fragment
         yield {

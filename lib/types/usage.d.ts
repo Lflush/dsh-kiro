@@ -53,6 +53,7 @@ export declare class KiroUsageService {
     private readonly postRequest;
     private readonly cacheTtlMs;
     private readonly cache;
+    private epoch;
     constructor(options: KiroUsageServiceOptions);
     private key;
     clear(): void;

@@ -601,12 +601,20 @@ describe('P1-3 generation options reach the only field that accepts them', () =>
     expect(Object.keys(request)).not.toContain('inferenceConfig')
   })
 
-  it('clamps the cap into the advertised bounds at both ends', () => {
+  it('never raises a caller or host budget to the model minimum', () => {
     expect(serializeFor({ maxTokens: 500_000 }).additionalModelRequestFields)
       .toEqual({ output_config: { effort: 'high' }, max_tokens: 128_000 })
-    // The field has a floor as well as a ceiling; below it the value is refused.
-    expect(serializeFor({ maxTokens: 16 }).additionalModelRequestFields)
-      .toEqual({ output_config: { effort: 'high' }, max_tokens: 1024 })
+    expect(() => serializeFor({ maxTokens: 16 })).toThrowError(expect.objectContaining({
+      code: 'INVALID_REQUEST', message: expect.stringContaining('model minimum 1024'),
+    }))
+  })
+
+  it('respects a max_tokens-only schema independently of reasoning support', () => {
+    const request = serializeRequest(
+      { provider: 'kiro', model: 'plain', messages: [user('hi')], maxTokens: 1024 },
+      {}, 'conv', undefined, undefined, limits,
+    )
+    expect(request.additionalModelRequestFields).toEqual({ max_tokens: 1024 })
   })
 
   it('sends nothing at all to a model that advertises no request-field schema', () => {

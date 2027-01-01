@@ -16,5 +16,12 @@ export default defineConfig([
     fixedExtension: false,
     dts: false,
     clean: false,
+    // Keep Git installs byte-identical for hoisted and isolated pnpm layouts.
+    plugins: [{
+      name: 'stable-dependency-regions',
+      renderChunk(code: string) {
+        return code.replace(/^\/\/#region node_modules\/\.pnpm\/[^/\r\n]+\/node_modules\//gm, '//#region node_modules/')
+      },
+    }],
   },
 ])

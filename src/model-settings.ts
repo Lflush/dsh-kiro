@@ -10,6 +10,8 @@ const MODEL_SETTINGS_FILE = 'model-settings.json'
 export interface KiroModelSettings {
   enabledModelIds: readonly string[]
   knownModelIds: readonly string[]
+  /** Independent of visibility; retain stars when an account temporarily lacks a model. */
+  favoriteModelIds?: readonly string[]
   updatedAt: number
 }
 
@@ -26,6 +28,7 @@ function normalize(value: unknown): KiroModelSettings {
   return {
     enabledModelIds: validIds(record.enabledModelIds),
     knownModelIds: validIds(record.knownModelIds),
+    favoriteModelIds: validIds(record.favoriteModelIds),
     updatedAt: typeof record.updatedAt === 'number' && Number.isFinite(record.updatedAt)
       ? record.updatedAt
       : 0,
@@ -37,20 +40,16 @@ export function modelSettingsPath(): string {
   return join(credentialDirectory(), MODEL_SETTINGS_FILE)
 }
 
+const families = ['Claude', 'GPT', 'GLM', 'DeepSeek', 'MiniMax', 'Qwen']
+function familyIndex(model: KiroCatalogModel): number {
+  const text = `${model.id} ${model.name ?? ''}`.toLowerCase()
+  const index = families.findIndex(family => text.includes(family.toLowerCase()))
+  return index >= 0 ? index : families.length + Number(model.id === 'auto')
+}
+
 /** Sort models by family, newest numeric version, then preferred variant. */
 export function compareKiroModels(a: KiroCatalogModel, b: KiroCatalogModel): number {
-  const family = (model: KiroCatalogModel): number => {
-    const text = `${model.id} ${model.name ?? ''}`.toLowerCase()
-    if (text.includes('claude')) return 1
-    if (text.includes('gpt')) return 2
-    if (text.includes('glm')) return 3
-    if (text.includes('deepseek')) return 4
-    if (text.includes('minimax')) return 5
-    if (text.includes('qwen')) return 6
-    if (model.id === 'auto') return 8
-    return 7
-  }
-  const familyDifference = family(a) - family(b)
+  const familyDifference = familyIndex(a) - familyIndex(b)
   if (familyDifference !== 0) return familyDifference
 
   const version = (model: KiroCatalogModel): number[] => {
@@ -135,22 +134,39 @@ export class FileModelSettingsStore {
         && enabledModelIds.every((id, index) => id === current.enabledModelIds[index])
         && catalogIds.length === current.knownModelIds.length
         && catalogIds.every((id, index) => id === current.knownModelIds[index])) return undefined
-      return { enabledModelIds, knownModelIds: catalogIds, updatedAt: current.updatedAt }
+      return { ...current, enabledModelIds, knownModelIds: catalogIds }
     })
   }
 
-  /** Persist an exact checkbox selection, constrained to the current catalog. */
+  /** Apply only targeted rows to the latest saved state. Older clients replace the whole catalog. */
   setEnabledModelIds(
     enabledModelIds: readonly string[],
     models: readonly KiroCatalogModel[],
+    scopeModelIds?: readonly string[],
   ): Promise<KiroModelSettings> {
     const catalogIds = [...new Set(models.map(model => model.id))]
     const requested = new Set(validIds(enabledModelIds))
-    return this.modify(current => ({
-      enabledModelIds: catalogIds.filter(id => requested.has(id)),
-      knownModelIds: catalogIds,
-      updatedAt: current.updatedAt,
-    }))
+    const scope = new Set(scopeModelIds ?? catalogIds)
+    return this.modify(current => {
+      const known = new Set(current.knownModelIds)
+      const enabled = new Set(current.enabledModelIds)
+      return {
+        ...current,
+        enabledModelIds: catalogIds.filter(id => scope.has(id) ? requested.has(id) : !known.has(id) || enabled.has(id)),
+        knownModelIds: catalogIds,
+      }
+    })
+  }
+
+  /** Apply one explicit star edit without replacing another tab's changes. */
+  setFavorite(id: string, favorite: boolean): Promise<KiroModelSettings> {
+    return this.modify(current => {
+      const ids = new Set(current.favoriteModelIds)
+      if (ids.has(id) === favorite) return undefined
+      if (favorite) ids.add(id)
+      else ids.delete(id)
+      return { ...current, favoriteModelIds: [...ids] }
+    })
   }
 
   /** Resolve enabled models; a missing settings file means all are enabled. */
@@ -167,12 +183,16 @@ export class FileModelSettingsStore {
 export async function modelSelection(
   store: FileModelSettingsStore,
   models: readonly KiroCatalogModel[],
-): Promise<{ enabledModelIds: readonly string[]; models: readonly (KiroCatalogModel & { enabled: boolean })[] }> {
+): Promise<{ enabledModelIds: readonly string[]; models: readonly (KiroCatalogModel & { enabled: boolean; favorite: boolean; family: string })[] }> {
   const settings = await store.read()
   const enabled = settings.knownModelIds.length === 0
     ? new Set(models.map(model => model.id))
     : new Set(settings.enabledModelIds)
-  const projected = models.map(model => ({ ...model, enabled: enabled.has(model.id) }))
+  const favorites = new Set(settings.favoriteModelIds)
+  const projected = models.map(model => ({
+    ...model, enabled: enabled.has(model.id), favorite: favorites.has(model.id),
+    family: families[familyIndex(model)] ?? (model.id === 'auto' ? 'Auto' : 'other'),
+  }))
   projected.sort((a, b) => Number(b.enabled) - Number(a.enabled) || compareKiroModels(a, b))
   return {
     enabledModelIds: projected.filter(model => model.enabled).map(model => model.id),

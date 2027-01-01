@@ -89,11 +89,31 @@ window.__ModuleLoader__.load({
       resets: 'Resets',
       updated: 'Updated',
       models: 'Model selector',
+      searchModels: 'Search by model name or ID',
+      modelFamily: 'Model family',
+      allFamilies: 'All families',
+      otherFamily: 'Other',
+      allRates: 'All multipliers',
+      unknownRate: 'Not listed',
+      onlyStars: 'Favorites only',
+      starModel: 'Favorite {model}',
+      unstarModel: 'Remove {model} from favorites',
+      starHint: 'Stars pin models here without enabling them.',
+      clearFilters: 'Clear filters',
+      matched: '{count} shown',
+      enableShown: 'Enable shown',
+      disableShown: 'Disable shown',
+      emptyStars: 'No favorites in this catalog. Clear filters and star a model to pin it here.',
+      noMatches: 'No models match these filters.',
+      modelSaveFailed: 'Could not save this change. Try again or use “Discover models”.',
+      modelRefreshFailed: 'Could not refresh. The previous list is still available. Try “Discover models” again.',
+      starred: 'Added {model} to favorites',
+      unstarred: 'Removed {model} from favorites',
+      catalogEnabled: 'Enabled overall',
       refresh: 'Discover models',
       refreshing: 'Discovering…',
       selectAll: 'Select all',
       deselectAll: 'Deselect all',
-      selected: 'selected',
       saving: 'Saving…',
       apply: 'Apply',
       maxContext: 'Max context',
@@ -256,11 +276,31 @@ window.__ModuleLoader__.load({
       resets: '重置时间',
       updated: '更新时间',
       models: '模型选择器',
+      searchModels: '搜索模型名称或 ID',
+      modelFamily: '模型系列',
+      allFamilies: '全部系列',
+      otherFamily: '其他',
+      allRates: '全部倍率',
+      unknownRate: '未标注倍率',
+      onlyStars: '仅看收藏',
+      starModel: '收藏 {model}',
+      unstarModel: '取消收藏 {model}',
+      starHint: '星标只在此列表置顶，不会启用模型。',
+      clearFilters: '清除筛选',
+      matched: '显示 {count} 个',
+      enableShown: '启用筛选结果',
+      disableShown: '停用筛选结果',
+      emptyStars: '当前目录还没有收藏。清除筛选后，点击模型旁的星标即可收藏。',
+      noMatches: '没有符合条件的模型。',
+      modelSaveFailed: '修改未保存。请重试，或点击「发现模型」更新列表。',
+      modelRefreshFailed: '刷新失败，已保留原列表。请稍后再次点击「发现模型」。',
+      starred: '已收藏 {model}',
+      unstarred: '已取消收藏 {model}',
+      catalogEnabled: '全目录已启用',
       refresh: '发现模型',
       refreshing: '发现中…',
       selectAll: '全选',
       deselectAll: '取消全选',
-      selected: '已选择',
       saving: '保存中…',
       apply: '应用',
       maxContext: '最大上下文',
@@ -526,6 +566,12 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
 .dshk-model-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.dshk-link-btn{padding:0;border:0;background:transparent;color:#6d28d9;font:inherit;font-size:11px;cursor:pointer}.dshk-link-btn:hover{text-decoration:underline}.dshk-link-btn:disabled{cursor:not-allowed;opacity:.5}.dshk-selected-count{color:#94a3b8;font-size:11px}
 .dshk-list{display:grid;gap:5px}.dshk-model{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border:1px solid #eef0f3;border-radius:9px;background:#fcfcfd;cursor:pointer}.dshk-model:hover{border-color:#c4b5fd;background:#faf8ff}.dshk-model-off{opacity:.68}.dshk-check{width:15px;height:15px;margin:2px 0 0;accent-color:#7c3aed;flex:none}.dshk-model-text{display:grid;min-width:0;gap:2px}.dshk-model-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.dshk-model-name{font-size:13px;font-weight:650}.dshk-rate{display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;background:#ede9fe;color:#6d28d9;font-size:10.5px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.4}.dshk-model-sub{overflow:hidden;color:#6b7280;font-size:10.5px;line-height:15px;text-overflow:ellipsis;white-space:nowrap}
 .dshk-pref{display:flex;align-items:flex-start;gap:9px;margin-top:11px;padding-top:11px;border-top:1px solid #eef0f3;cursor:pointer}.dshk-pref-text{display:grid;gap:2px}.dshk-pref-title{font-size:12.5px;font-weight:650}.dshk-pref-hint{color:#94a3b8;font-size:11px;line-height:1.45}
+.dshk-browser{--ink:var(--dsw-alias-label-primary);--mute:var(--dsw-alias-label-secondary);--line:var(--dsw-alias-border-l1);--base:var(--dsw-alias-bg-layer-1);--wash:var(--dsw-alias-bg-layer-2);--accent:var(--dsw-alias-brand-primary);display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:14px;color:var(--ink);font-size:12px}
+.dshk-model-filters{display:flex;flex-wrap:wrap;gap:6px}.dshk-model-filters :is(input,select,button){min-width:0;max-width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--base);color:var(--ink);border-radius:8px;padding:6px 8px;font:inherit;min-height:32px}.dshk-model-filters input{flex:2 1 165px}.dshk-model-filters input::placeholder{color:var(--mute)}.dshk-model-filters select{flex:1 1 100px;cursor:pointer}.dshk-model-filters button{flex:1 0 auto;cursor:pointer}
+.dshk-browser :is(input,button,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}.dshk-browser .dshk-link-btn{color:var(--ink);font-size:12px}.dshk-browser .dshk-link-btn:disabled{color:var(--mute);opacity:.6}.dshk-browser .dshk-selected-count{margin-inline-start:auto;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.dshk-browser .dshk-model{padding:0;align-items:center;gap:4px;background:var(--base);border-color:var(--line);cursor:default;color:var(--ink)}.dshk-browser .dshk-model:hover,.dshk-model-filters button:hover,.dshk-model-filters [aria-pressed=true]{background:var(--wash);border-color:var(--accent)}.dshk-browser label{display:flex;align-items:flex-start;min-width:0;gap:10px;padding:9px 0 9px 10px;flex:1;cursor:pointer}.dshk-browser .dshk-model-name{overflow-wrap:anywhere}.dshk-browser .dshk-check{accent-color:var(--accent)}.dshk-browser .dshk-rate{background:var(--wash);color:var(--ink)}
+.dshk-browser :is(.dshk-model-sub,.dshk-empty,.dshk-model-note){color:var(--mute)}.dshk-model-note{font-size:11px}.dshk-model-star{flex:none;margin-inline-end:5px;display:grid;place-items:center;border:none;border-radius:7px;background:transparent;color:var(--mute);width:32px;height:32px;cursor:pointer}.dshk-model-star:hover{background:var(--wash);color:var(--ink)}.dshk-model-star[aria-pressed=true]{color:var(--accent)}
+.dshk-browser .dshk-link-btn{min-height:30px;padding:3px 4px}.dshk-model-star[aria-disabled=true]{cursor:wait}.dshk-model-alert{color:var(--dsw-alias-state-error-primary);font-size:12px;margin-top:8px;overflow-wrap:anywhere}
 .dshk-turn-anchor{position:absolute;width:1px;height:1px;pointer-events:none}
 .dshk-turn-credits{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;padding:3px 5px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.5;cursor:pointer}
 .dshk-turn-credits[aria-expanded=true],.dshk-turn-credits:hover{background:var(--dsw-alias-bg-layer-2)}
@@ -1197,6 +1243,23 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
         React.createElement('p', { className: 'dshk-stats-note' }, t('statsHint')))
     }
 
+    const emptyFilters = { search: '', family: '', rate: '', stars: false }
+    const modelRate = model => Number.isFinite(model.rateMultiplier) && model.rateMultiplier >= 0
+      ? String(model.rateMultiplier) : 'unknown'
+
+    function filterCatalog(models, filters) {
+      const words = filters.search.trim().toLowerCase().split(/\s+/u).filter(Boolean)
+      const matches = models.filter(model => {
+        if (filters.stars && !model.favorite) return false
+        if (filters.family && (model.family || 'other') !== filters.family) return false
+        if (filters.rate && modelRate(model) !== filters.rate) return false
+        const text = `${model.name} ${model.id}`.toLowerCase()
+        return words.every(word => text.includes(word))
+      })
+      // Stable partition preserves the catalog's enabled/version ordering within each group.
+      return matches.sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite))
+    }
+
     function KiroSettings({ ctx, ns = NS, useSessions, close }) {
       const t = useMemo(() => translator(ctx, ns), [ctx, ns])
       // Resolve titles from the host's visible catalog only. No transcript, title
@@ -1489,31 +1552,53 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
         } catch (cause) { setError(cause.message) } finally { setCapBusy(false) }
       }, [cap, t])
 
+      const [filters, setFilters] = useState(emptyFilters)
+      const [modelError, setModelError] = useState('')
+      const [starNotice, setStarNotice] = useState('')
+      const starFilter = React.useRef(null)
       const refresh = useCallback(async () => {
+        setModelError(''); setStarNotice('')
         setBusy('models'); setError('')
         try {
           const models = await api('/models/refresh', { method: 'POST' })
           setStatus((current) => ({ ...current, models }))
-        } catch (cause) { setError(cause.message) } finally { setBusy('') }
-      }, [])
+        } catch (cause) { setModelError(`${t('modelRefreshFailed')} ${cause.message}`) } finally { setBusy('') }
+      }, [t])
 
-      const saveModels = useCallback(async (enabledModelIds) => {
-        setBusy('models-save'); setError('')
+      const saveModelChange = useCallback(async (path, body, onSaved) => {
+        setBusy('models-save'); setModelError(''); setStarNotice('')
         try {
-          const models = await api('/models', {
-            method: 'POST', body: JSON.stringify({ enabledModelIds }),
-          })
+          const models = await api(path, { method: 'POST', body: JSON.stringify(body) })
           setStatus((current) => ({ ...current, models }))
-        } catch (cause) { setError(cause.message) } finally { setBusy('') }
-      }, [])
+          onSaved?.()
+        } catch { setModelError(t('modelSaveFailed')) } finally { setBusy('') }
+      }, [t])
 
       const flow = status?.login
       const catalog = status?.models
       const models = Array.isArray(catalog?.models) ? catalog.models : []
       const enabledModelIds = models.filter((model) => model.enabled).map((model) => model.id)
-      const toggleModel = (id, enabled) => saveModels(enabled
-        ? [...new Set([...enabledModelIds, id])]
-        : enabledModelIds.filter((modelId) => modelId !== id))
+      const visible = filterCatalog(models, filters)
+      const filtering = filters.stars || filters.search.trim() || filters.family || filters.rate
+      const families = [...new Set(models.map(model => model.family || 'other'))].sort()
+      const rates = [...new Set(models.map(modelRate))].sort((a, b) =>
+        a === 'unknown' ? 1 : b === 'unknown' ? -1 : Number(a) - Number(b))
+      const selectFilter = (key, label, all, values, describe) => React.createElement('select', {
+        'aria-label': t(label), value: filters[key],
+        onChange: event => setFilters({ ...filters, [key]: event.target.value }),
+      }, React.createElement('option', { value: '' }, t(all)),
+      // Keep a stale filter visible on catalog refresh instead of silently broadening a batch edit.
+      [...new Set([...values, filters[key]])].filter(Boolean).map(value =>
+        React.createElement('option', { key: value, value }, describe(value))))
+      const setEnabled = (targets, enabled) => {
+        if (!targets.length) return
+        const ids = new Set(enabledModelIds)
+        for (const model of targets) {
+          if (enabled) ids.add(model.id)
+          else ids.delete(model.id)
+        }
+        return saveModelChange('/models', { enabledModelIds: [...ids], scopeModelIds: targets.map(model => model.id) })
+      }
       const accountLabel = status?.credentialSource === 'dsh'
         ? t('managed')
         : status?.credentialSource === 'kiro' ? t('external') : t('signedOut')
@@ -1764,6 +1849,7 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
               React.createElement('div', { className: 'dshk-heading' }, t('models')),
               React.createElement('div', { className: 'dshk-meta' }, catalog?.source === 'live' ? t('live') : t('configured'))),
             React.createElement('button', { className: 'dshk-btn dshk-primary', disabled: !!busy || !status?.authenticated, onClick: refresh }, busy === 'models' ? t('refreshing') : t('refresh'))),
+          modelError && React.createElement('div', { className: 'dshk-model-alert', role: 'alert' }, modelError),
           React.createElement('div', { className: 'dshk-context' },
             React.createElement('span', { className: 'dshk-context-label' }, t('maxContext')),
             React.createElement('input', {
@@ -1776,47 +1862,77 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
               className: 'dshk-btn', type: 'button', disabled: !!busy, onClick: () => { void applyCap() },
             }, capBusy ? t('saving') : t('apply')),
             React.createElement('span', { className: 'dshk-context-hint' }, t('maxContextHint'))),
+          models.length === 0 ? React.createElement('div', { className: 'dshk-empty' }, t('noModels'))
+          : React.createElement('div', { className: 'dshk-browser' },
+          React.createElement('div', { className: 'dshk-model-filters' },
+            React.createElement('input', {
+              type: 'search', value: filters.search, placeholder: t('searchModels'), 'aria-label': t('searchModels'),
+              onChange: event => setFilters({ ...filters, search: event.target.value }),
+            }),
+            selectFilter('family', 'modelFamily', 'allFamilies', families, value => value === 'other' ? t('otherFamily') : value),
+            selectFilter('rate', 'rate', 'allRates', rates, value => value === 'unknown' ? t('unknownRate') : `${value}x`),
+            React.createElement('button', { ref: starFilter, type: 'button', 'aria-pressed': filters.stars,
+              onClick: () => setFilters({ ...filters, stars: !filters.stars }) }, t('onlyStars'))),
           React.createElement('div', { className: 'dshk-model-tools' },
             React.createElement('button', {
-              className: 'dshk-link-btn', type: 'button', disabled: !!busy || models.length === enabledModelIds.length,
-              onClick: () => saveModels(models.map((model) => model.id)),
-            }, t('selectAll')),
+              className: 'dshk-link-btn', type: 'button', disabled: !!busy || visible.every(model => model.enabled),
+              onClick: () => setEnabled(visible, true),
+            }, filtering ? `${t('enableShown')} (${visible.length})` : t('selectAll')),
             React.createElement('button', {
-              className: 'dshk-link-btn', type: 'button', disabled: !!busy || enabledModelIds.length === 0,
-              onClick: () => saveModels([]),
-            }, t('deselectAll')),
-            React.createElement('span', { className: 'dshk-selected-count' },
-              busy === 'models-save' ? t('saving') : `${enabledModelIds.length}/${models.length} ${t('selected')}`)),
-          models.length === 0
-            ? React.createElement('div', { className: 'dshk-empty' }, t('noModels'))
-            : React.createElement('div', { className: 'dshk-list' }, models.map((model) => {
+              className: 'dshk-link-btn', type: 'button', disabled: !!busy || visible.every(model => !model.enabled),
+              onClick: () => setEnabled(visible, false),
+            }, filtering ? `${t('disableShown')} (${visible.length})` : t('deselectAll')),
+            filtering && React.createElement('button', { type: 'button', className: 'dshk-link-btn',
+              onClick: () => setFilters(emptyFilters) }, t('clearFilters')),
+            React.createElement('span', { className: 'dshk-selected-count', role: 'status' },
+              busy === 'models-save' ? t('saving') : [filtering && t('matched').replace('{count}', String(visible.length)),
+                `${t('catalogEnabled')} ${enabledModelIds.length}/${models.length}`].filter(Boolean).join(' · '))),
+          React.createElement('div', { role: 'status', className: 'dshk-model-note' }, starNotice || t('starHint')),
+          visible.length === 0
+            ? React.createElement('div', { className: 'dshk-empty' },
+                t(filters.stars && !models.some(model => model.favorite) ? 'emptyStars' : 'noMatches'))
+            : React.createElement('div', { className: 'dshk-list' }, visible.map((model) => {
                 const context = formatTokens(model.contextWindow)
                 const output = formatTokens(model.maxTokens)
-                const rate = Number.isFinite(model.rateMultiplier) && model.rateMultiplier >= 0
-                  ? `${formatAmount(model.rateMultiplier)}x`
-                  : undefined
+                const rate = modelRate(model)
+                const starLabel = t(model.favorite ? 'unstarModel' : 'starModel').replace('{model}', model.name || model.id)
                 const metadata = [
                   model.id,
                   context && `${t('context')} ${context}`,
                   output && `${t('output')} ${output}`,
                   `${t('reasoning')}: ${(model.reasoningEfforts || ['off']).join('/')}${model.defaultReasoningEffort ? ` (${t('default')} ${model.defaultReasoningEffort})` : ''}`,
                 ].filter(Boolean).join(' · ')
-                return React.createElement('label', {
-                  className: `dshk-model${model.enabled ? '' : ' dshk-model-off'}`, key: model.id,
-                },
+                return React.createElement('div', { className: 'dshk-model', key: model.id },
+                React.createElement('label', { className: model.enabled ? undefined : 'dshk-model-off' },
                 React.createElement('input', {
                   className: 'dshk-check', type: 'checkbox', checked: !!model.enabled, disabled: !!busy,
-                  onChange: (event) => toggleModel(model.id, event.target.checked),
+                  onChange: (event) => setEnabled([model], event.target.checked),
                 }),
                 React.createElement('span', { className: 'dshk-model-text' },
                   React.createElement('span', { className: 'dshk-model-head' },
-                    React.createElement('span', { className: 'dshk-model-name' }, model.name),
-                    rate && React.createElement('span', {
+                    React.createElement('span', { className: 'dshk-model-name' }, model.name || model.id),
+                    rate !== 'unknown' && React.createElement('span', {
                       className: 'dshk-rate',
                       title: `${model.rateUnit || 'Credit'} ${t('rate')}`,
-                    }, rate)),
-                  React.createElement('span', { className: 'dshk-model-sub', title: metadata }, metadata)))
-              }))),
+                    }, `${rate}x`)),
+                  React.createElement('span', { className: 'dshk-model-sub', title: metadata }, metadata))),
+                React.createElement('button', {
+                  type: 'button', className: 'dshk-model-star', 'aria-disabled': !!busy, title: starLabel,
+                  'aria-label': starLabel, 'aria-pressed': !!model.favorite,
+                  onClick: event => {
+                    if (busy) return
+                    const trigger = event?.currentTarget
+                    return saveModelChange('/models/favorite', { id: model.id, favorite: !model.favorite }, () => {
+                      setStarNotice(t(model.favorite ? 'unstarred' : 'starred').replace('{model}', model.name || model.id))
+                      if (filters.stars && model.favorite && trigger && trigger.ownerDocument.activeElement === trigger) {
+                        starFilter.current?.focus()
+                      }
+                    })
+                  },
+                }, React.createElement('svg', { width: 17, height: 17, viewBox: '0 0 24 24', stroke: 'currentColor',
+                  strokeWidth: 1.7, strokeLinejoin: 'round', fill: model.favorite ? 'currentColor' : 'none', 'aria-hidden': true },
+                  React.createElement('path', { d: 'M12 2.5 15 9l7 .8-5.1 4.8 1.4 6.9L12 18l-6.3 3.5 1.4-6.9L2 9.8 9 9Z' }))))
+              })))),
         authOpen && React.createElement('div', {
           className: 'dshk-overlay',
           role: 'presentation',

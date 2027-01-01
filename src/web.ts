@@ -251,6 +251,8 @@ async function modelPayload(
         ?? (model.thinking === false ? ['off'] : ['off', 'low', 'medium', 'high']),
       defaultReasoningEffort: model.defaultReasoningEffort,
       enabled: model.enabled,
+      favorite: model.favorite,
+      family: model.family,
     })),
   }
 }
@@ -642,18 +644,34 @@ export function registerWebApi(ctx: Context, dependencies: WebDependencies): voi
               })
               return
             }
-            if (path === 'models' && request.method === 'POST') {
+            if ((path === 'models' || path === 'models/favorite') && request.method === 'POST') {
               const body = await readJson(request)
-              if (!Array.isArray(body.enabledModelIds)
-                || !body.enabledModelIds.every(id => typeof id === 'string')) {
-                sendJson(response, 400, { ok: false, error: 'enabledModelIds must be an array of strings' })
-                return
-              }
               const connection = dependencies.options()
               const cached = dependencies.discovery.current(connection)
               const models = cached ?? connection.models
-              await dependencies.modelSettings.setEnabledModelIds(body.enabledModelIds, models)
-              emitUpdated()
+              if (path === 'models/favorite') {
+                const { id, favorite } = body
+                if (typeof id !== 'string' || typeof favorite !== 'boolean' || !models.some(model => model.id === id)) {
+                  sendJson(response, 400, { ok: false, error: 'Expected a catalog model id and boolean favorite' })
+                  return
+                }
+                // Stars affect only the settings view, never the active model directory.
+                await dependencies.modelSettings.setFavorite(id, favorite)
+              } else {
+                if (!Array.isArray(body.enabledModelIds) || !body.enabledModelIds.every(id => typeof id === 'string')) {
+                  sendJson(response, 400, { ok: false, error: 'enabledModelIds must be an array of strings' })
+                  return
+                }
+                const scope = body.scopeModelIds
+                const catalogIds = new Set(models.map(model => model.id))
+                if (scope !== undefined && (!Array.isArray(scope) || scope.length === 0
+                  || !scope.every(id => typeof id === 'string' && catalogIds.has(id)))) {
+                  sendJson(response, 400, { ok: false, error: 'Expected current catalog ids in scopeModelIds' })
+                  return
+                }
+                await dependencies.modelSettings.setEnabledModelIds(body.enabledModelIds, models, scope)
+                emitUpdated()
+              }
               sendJson(response, 200, {
                 ok: true,
                 value: await modelPayload(

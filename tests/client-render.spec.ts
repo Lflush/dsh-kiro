@@ -31,7 +31,9 @@ function createReact(): Record<string, any> {
     useState(initial: unknown): [unknown, (next: unknown) => void] {
       const index = state.index++
       if (!(index in state.slots)) state.slots[index] = typeof initial === 'function' ? (initial as () => unknown)() : initial
-      return [state.slots[index], (next: unknown) => { state.slots[index] = next }]
+      return [state.slots[index], (next: unknown) => {
+        state.slots[index] = typeof next === 'function' ? next(state.slots[index]) : next
+      }]
     },
     useMemo(factory: () => unknown, deps: unknown[]): unknown {
       const index = state.index++
@@ -152,6 +154,7 @@ describe('the shipped settings page and composer chip', () => {
     turnProps?: Record<string, unknown>,
     options: {
       stats?: (path: string) => unknown
+      saveModels?: (path: string, body: any) => unknown
       statsProps?: { sessionTitles?: ReadonlyMap<string, string>; openSession?: (id: string) => void; currentSessionId?: string }
       locale?: string
       enabled?: boolean
@@ -218,7 +221,9 @@ describe('the shipped settings page and composer chip', () => {
           ? turnCredits
           : path.startsWith('/credits/stats?') || path.startsWith('/credits/details?')
             ? await options.stats?.(path)
-            : payload
+            : options.saveModels && path.startsWith('/models')
+              ? options.saveModels(path, calls.at(-1)?.body)
+              : payload
       if (value === undefined) {
         return { ok: false, status: 500, json: async () => ({ ok: false, error: 'no ' + path }) }
       }
@@ -502,6 +507,73 @@ describe('the shipped settings page and composer chip', () => {
     const timeline = { turnOrder: [turn], turns: new Map([[turn, row]]) }
     return { sessionId, messageId: 'final', useChat: (select: (snapshot: unknown) => unknown) => select({ timeline }) }
   }
+
+  const modelFixtures = [
+    { id: 'claude-sonnet-5', name: 'Sonnet', family: 'Claude', enabled: true, rateMultiplier: 2 },
+    { id: 'gpt-mini', name: 'Mini', family: 'GPT', enabled: true, rateMultiplier: 0 },
+    { id: 'claude-fast', name: 'Fast', family: 'Claude', enabled: false, rateMultiplier: 0.25 },
+    { id: 'auto', name: 'Auto', family: 'Auto', enabled: false },
+  ]
+  const modelStatus = { ...statusPayload([], null), models: { models: modelFixtures, source: 'live' } }
+  const names = (tree: Element | null) => findAll(tree).filter(row => hasClass(row, 'dshk-model-name')).map(textOf)
+  function setFilter(tree: Element | null, label: string, value: string) {
+    findAll(tree).find(el => el.props['aria-label'] === label)!.props['onChange']({ target: { value } })
+  }
+
+  it('combines case-insensitive search, family and rate without mutating the hidden selection', async () => {
+    const { tree, rerender, calls } = await renderPage(modelStatus, undefined, 'settings', undefined, undefined, undefined, {
+      locale: 'zh-CN', saveModels: () => modelStatus.models,
+    })
+    setFilter(tree, '模型系列', 'Claude')
+    expect(names(rerender())).toEqual(['Sonnet', 'Fast'])
+    setFilter(rerender(), '倍率', '0.25')
+    setFilter(rerender(), '搜索模型名称或 ID', '  fAst  CLAUDE ')
+    expect(names(rerender())).toEqual(['Fast'])
+    expect(calls.filter(call => call.path.startsWith('/models'))).toEqual([])
+    await findButton(rerender()!, '启用筛选结果 (1)')!.props['onClick']()
+    expect(calls.at(-1)).toEqual({ method: 'POST', path: '/models', body: {
+      enabledModelIds: ['claude-sonnet-5', 'gpt-mini', 'claude-fast'], scopeModelIds: ['claude-fast'],
+    } })
+    findButton(rerender()!, '清除筛选')!.props['onClick']()
+    expect(names(rerender())).toHaveLength(4)
+    setFilter(rerender(), '倍率', '0')
+    expect(names(rerender())).toEqual(['Mini'])
+    await findButton(rerender()!, '停用筛选结果 (1)')!.props['onClick']()
+    expect(calls.at(-1)?.body).toEqual({ enabledModelIds: ['claude-sonnet-5'], scopeModelIds: ['gpt-mini'] })
+    setFilter(rerender(), '倍率', 'unknown')
+    expect(names(rerender())).toEqual(['Auto'])
+    setFilter(rerender(), '模型系列', 'Claude')
+    expect(textOf(rerender())).toContain('没有符合条件的模型')
+    expect(findButton(rerender()!, '启用筛选结果 (0)')?.props['disabled']).toBe(true)
+  })
+
+  it('pins a disabled favorite and filters stars without enabling it', async () => {
+    const { rerender, calls } = await renderPage(modelStatus, undefined, 'settings', undefined, undefined, undefined, {
+      saveModels: (_, body) => ({ models: modelFixtures.map(row => ({ ...row, favorite: row.id === body.id && body.favorite })) }),
+    })
+    const star = (label: string) => findAll(rerender()).find(el => el.props['aria-label'] === label)!
+    await star('Favorite Fast').props['onClick']()
+    expect(calls.at(-1)).toEqual({ path: '/models/favorite', method: 'POST', body: { id: 'claude-fast', favorite: true } })
+    expect(names(rerender())[0]).toBe('Fast')
+    expect(textOf(rerender())).toContain('Added Fast to favorites')
+    findButton(rerender()!, 'Favorites only')!.props['onClick']()
+    expect(names(rerender())).toEqual(['Fast'])
+    expect(findButton(rerender()!, 'Disable shown (1)')?.props['disabled']).toBe(true)
+    await star('Remove Fast from favorites').props['onClick']()
+    expect(textOf(rerender())).toContain('No favorites in this catalog')
+    expect(calls.some(call => call.path === '/models')).toBe(false)
+  })
+
+  it('keeps prior state and shows inline feedback on a failed star edit', async () => {
+    const { tree, rerender } = await renderPage(modelStatus, undefined, 'settings', undefined, undefined, undefined, {
+      saveModels: () => undefined,
+    })
+    await findAll(tree).find(el => el.props['aria-label'] === 'Favorite Fast')!.props['onClick']()
+    expect(textOf(rerender())).toContain('Could not save this change')
+    expect(names(rerender())).toEqual(names(tree))
+    await findButton(rerender()!, 'Discover models')!.props['onClick']()
+    expect(textOf(rerender())).toContain('Could not refresh')
+  })
 
   it('renders each model credit multiplier badge in settings and turn credits on assistant replies', async () => {
     const base = statusPayload([], null)

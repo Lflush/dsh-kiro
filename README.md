@@ -127,7 +127,9 @@ An installation that still holds only the older single-credential file is read a
 
 ## Model discovery and reasoning
 
-The adapter asks the auth-appropriate Amazon Q/CodeWhisperer surface for the signed-in account and caches the result for five minutes. **Settings → Kiro → Discover models** forces a refresh. The compact model selector controls which routes appear in DSH; choices persist in `$DSH_HOME/storages/kiro-auth/model-settings.json`, and newly discovered models are enabled automatically. Selected models appear first, with the latest version first inside each family. If discovery is temporarily unavailable, the configured fallback catalog remains usable; unlisted model IDs are still passed through to Kiro so an existing session is not broken by a checkbox change.
+The adapter asks the auth-appropriate Amazon Q/CodeWhisperer surface for the signed-in account and caches the result for five minutes. **Settings → Kiro → Discover models** forces a refresh. The model selector controls which routes appear in DSH; choices persist in `$DSH_HOME/storages/kiro-auth/model-settings.json`, and newly discovered models are enabled automatically. If discovery is temporarily unavailable, the configured fallback catalog remains usable; unlisted model IDs are still passed through to Kiro so an existing session is not broken by a checkbox change.
+
+**Model selector (0.2.2):** Combine name or ID search with family and exact credit multiplier filters. Missing multipliers are separate from `0x`. Bulk actions apply only to matching rows. Stars pin favorites in Settings and **Favorites only** narrows the list; neither changes model visibility, the active model, or request routing. Stars are shared by model ID across local Kiro accounts and survive a temporary absence from the catalog.
 
 The account card also reads Kiro's credit usage, plan, and reset date. Usage is cached for five minutes, refreshed when the settings page opens, and can be forced with **Refresh usage**. A quota failure does not disable chat or discard the last successful reading.
 

@@ -85,6 +85,29 @@ afterEach(async () => {
   await rm(home, { recursive: true, force: true })
 })
 
+describe('local model favorites', () => {
+  it('stars an unchecked model without login or changes to the model selection', async () => {
+    const catalog = (await call('GET', '/kiro/api/models')).value.value
+    const id = catalog.models[0].id
+    const disabled = await call('POST', '/kiro/api/models', { scopeModelIds: [id], enabledModelIds: [] })
+    expect(disabled.status).toBe(200)
+    const starred = await call('POST', '/kiro/api/models/favorite', { id, favorite: true })
+    expect(starred.status).toBe(200)
+    expect(starred.value.value.enabledModelIds).toEqual(disabled.value.value.enabledModelIds)
+    expect((await call('GET', '/kiro/api/models')).value.value.models).toContainEqual(
+      expect.objectContaining({ id, favorite: true, enabled: false, family: expect.any(String) }))
+  })
+
+  it('rejects invalid edits and out-of-catalog targets', async () => {
+    for (const body of [{ favorite: true }, { id: 'missing-model', favorite: true }, { id: 'auto', favorite: 'no' }]) {
+      expect((await call('POST', '/kiro/api/models/favorite', body)).status).toBe(400)
+    }
+    for (const scopeModelIds of [[], 'bad', ['missing-model']]) {
+      expect((await call('POST', '/kiro/api/models', { scopeModelIds, enabledModelIds: [] })).status).toBe(400)
+    }
+  })
+})
+
 describe('local credit API', () => {
   it('aggregates across sessions without a login and keeps auxiliary work out of the reply', async () => {
     await ledger.record('s', 1, Date.now(), { turn: 9, model: 'auto' })

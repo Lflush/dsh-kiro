@@ -51,6 +51,37 @@ describe('Kiro model settings', () => {
     })
   })
 
+  it('keeps stars independent from visibility, even across first discovery and temporary removal', async () => {
+    const { store: settings, file } = await store()
+    const models = catalog('claude-sonnet-5', 'gpt-5', 'auto', 'custom')
+    await settings.setFavorite('gpt-5', true)
+    expect(await settings.enabledModels(models)).toHaveLength(4)
+    await settings.mergeCatalog(models)
+    await Promise.all([settings.setFavorite('auto', true), settings.setEnabledModelIds(['custom'], models)])
+    const reopened = new FileModelSettingsStore(file)
+    expect(await reopened.enabledModels(models)).toEqual([models[3]])
+    const projected = await modelSelection(reopened, models)
+    expect(projected.models.map(x => [x.family, x.favorite])).toEqual([
+      ['other', false], ['Claude', false], ['GPT', true], ['Auto', true],
+    ])
+    await reopened.mergeCatalog(catalog('custom'))
+    await reopened.mergeCatalog(models)
+    await reopened.setFavorite('auto', false)
+    expect((await reopened.read()).favoriteModelIds).toEqual(['gpt-5'])
+  })
+
+  it('never overwrites a newer choice outside the filtered scope', async () => {
+    const { store: settings } = await store()
+    const models = catalog('a', 'b', 'c')
+    await settings.setEnabledModelIds([], models, ['a'])
+    expect((await settings.read()).enabledModelIds).toEqual(['b', 'c'])
+    await Promise.all([
+      settings.setEnabledModelIds(['c'], models, ['b']),
+      settings.setEnabledModelIds(['a', 'b', 'c'], models, ['a']),
+    ])
+    expect((await settings.read()).enabledModelIds).toEqual(['a', 'c'])
+  })
+
   it('sorts newest models first within stable provider families', () => {
     const models = catalog(
       'auto',

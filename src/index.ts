@@ -30,7 +30,9 @@ import {
   rateMultiplierLabel,
 } from './adapter.ts'
 import type { AttachmentStore, KiroCatalogModel, KiroConnectionOptions } from './adapter.ts'
-import { kiroCredentialDirectory, resolveTokenFromDirectories } from './auth.ts'
+import { KiroAccountStore } from './accounts.ts'
+import { kiroCredentialDirectory, resolveTokenFromDirectories, resolveTokenFromStore } from './auth.ts'
+import type { TokenSourceOptions } from './auth.ts'
 import {
   assertKiroClientVersion,
   KIRO_CLIENT_VERSION,
@@ -473,27 +475,35 @@ export function apply(ctx: Context, config: Config): void {
   const creditSources = new Map<string, 'source:kiro' | 'source:managed'>([
     [externalDirectory, 'source:kiro'], [managedDirectory, 'source:managed'],
   ])
+  const refreshOptions = (connection: KiroConnectionOptions, signal: AbortSignal): TokenSourceOptions => ({
+    expiryBufferMs: connection.tokenExpiryBufferMs,
+    fetchJson: (url, body) => postJson(url, body, connection.proxyUrl, signal),
+    fetchForm: (url, body) => postForm(url, body, connection.proxyUrl, signal),
+    ...connection.profileArn === undefined
+      ? { resolveProfileArn: (accessToken, region, authMethod) => discoverKiroProfileArn(
+        connection,
+        { accessToken, region, authMethod, expiresAt: Date.now() + 60_000 },
+        signal,
+      ) }
+      : {},
+  })
   const tokenResolver = (connection: KiroConnectionOptions, signal: AbortSignal) =>
     resolveTokenFromDirectories([
       managedDirectory,
       externalDirectory,
     ], {
+      ...refreshOptions(connection, signal),
       creditSources,
-      expiryBufferMs: connection.tokenExpiryBufferMs,
-      fetchJson: (url, body) => postJson(url, body, connection.proxyUrl, signal),
-      fetchForm: (url, body) => postForm(url, body, connection.proxyUrl, signal),
-      ...connection.profileArn === undefined
-        ? { resolveProfileArn: (accessToken, region, authMethod) => discoverKiroProfileArn(
-          connection,
-          { accessToken, region, authMethod, expiresAt: Date.now() + 60_000 },
-          signal,
-        ) }
-        : {},
       writableDirectories: [managedDirectory],
     })
   const discovery = new KiroModelDiscovery({ resolveToken: tokenResolver })
   const modelSettings = new FileModelSettingsStore()
-  const usage = new KiroUsageService({ resolveToken: tokenResolver })
+  const managedStore = new KiroAccountStore(managedDirectory)
+  const usage = new KiroUsageService({
+    resolveToken: tokenResolver,
+    resolveAccountToken: (connection, signal, accountId) =>
+      resolveTokenFromStore(managedStore, refreshOptions(connection, signal), accountId),
+  })
   const credits = new KiroCreditLedger(creditDirectory())
   const adapter = new KiroAdapter({
     options,

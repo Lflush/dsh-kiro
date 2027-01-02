@@ -31,6 +31,10 @@ const response = {
   }],
 }
 
+const managedToken = {
+  accessToken: 'managed-key', region: 'us-east-1', expiresAt: Number.MAX_SAFE_INTEGER, authMethod: 'api_key',
+} as const
+
 describe('Kiro usage', () => {
   it('does not repopulate a cleared account cache from a delayed reply', async () => {
     const service = new KiroUsageService({
@@ -41,6 +45,111 @@ describe('Kiro usage', () => {
       },
     })
     await expect(service.get(connection, new AbortController().signal)).rejects.toMatchObject({ code: 'ABORTED' })
+    expect(service.current(connection)).toBeUndefined()
+  })
+
+  it('isolates explicit and default lookups by actual account, even with identical routing', async () => {
+    const { profileArn: _override, ...route } = connection
+    let active = 'one'
+    const resolveToken = vi.fn(async () => ({ ...managedToken, accountId: active }))
+    const getRequest = vi.fn().mockResolvedValue({ status: 200, body: response })
+    const service = new KiroUsageService({
+      resolveToken,
+      resolveAccountToken: async (_connection, _signal, accountId) => ({ ...managedToken, accountId }),
+      getRequest,
+    })
+    const signal = new AbortController().signal
+    const one = await service.getForAccount(route, signal, 'one')
+    const two = await service.getForAccount(route, signal, 'two')
+    expect(two).not.toBe(one)
+    expect(await service.getForAccount(route, signal, 'one')).toBe(one)
+    expect(service.current(route)).toBeUndefined()
+    expect(resolveToken).not.toHaveBeenCalled()
+
+    const first = await service.get(route, signal)
+    expect(first).not.toBe(one)
+    active = 'two'
+    const second = await service.get(route, signal)
+    expect(second).not.toBe(first)
+    expect(second).not.toBe(two)
+    expect(service.current(route)).toBe(second)
+    expect(await service.getForAccount(route, signal, 'two', true)).not.toBe(two)
+    expect(service.current(route)).toBe(second)
+    active = 'one'
+    expect(await service.get(route, signal)).toBe(first)
+    expect(service.current(route)).toBe(first)
+    expect(getRequest).toHaveBeenCalledTimes(5)
+  })
+
+  it.each([undefined, 'arn:aws:codewhisperer:us-east-1:123456789012:profile/other'])(
+    'uses only the named account profile (%s) for resolution and both fallback endpoints',
+    async profileArn => {
+      const resolveAccountToken = vi.fn().mockResolvedValue({ ...managedToken, accountId: 'other', profileArn })
+      const getRequest = vi.fn().mockResolvedValueOnce({ status: 403, body: {} })
+        .mockResolvedValueOnce({ status: 200, body: response })
+      const postRequest = vi.fn().mockResolvedValue({ status: 403, body: {} })
+      const service = new KiroUsageService({ resolveToken: vi.fn(), resolveAccountToken, getRequest, postRequest })
+
+      await service.getForAccount(connection, new AbortController().signal, 'other')
+      const [scoped, , id] = resolveAccountToken.mock.calls[0] as [KiroConnectionOptions, AbortSignal, string]
+      expect(id).toBe('other')
+      expect(scoped).not.toHaveProperty('profileArn')
+      expect(scoped.proxyUrl).toBe(connection.proxyUrl)
+      expect(connection.profileArn).toBeDefined()
+      const [, body, headers, proxy] = postRequest.mock.calls[0] as [string, unknown, Record<string, string>, string]
+      expect(body).toStrictEqual({
+        origin: 'AI_EDITOR', resourceType: 'AGENTIC_REQUEST', ...profileArn === undefined ? {} : { profileArn },
+      })
+      expect(headers.authorization).toBe('Bearer managed-key')
+      expect(proxy).toBe(connection.proxyUrl)
+      const [url] = getRequest.mock.calls[1] as [string]
+      expect(new URL(url).searchParams.get('profileArn')).toBe(profileArn ?? null)
+    },
+  )
+
+  it('fails closed on a missing resolver, empty id, or mismatched credential, even with cached usage', async () => {
+    const resolveToken = vi.fn().mockResolvedValue({ ...managedToken, accountId: 'one' })
+    const getRequest = vi.fn().mockResolvedValue({ status: 200, body: response })
+    const signal = new AbortController().signal
+    const unsupported = new KiroUsageService({ resolveToken, getRequest })
+    await expect(unsupported.getForAccount(connection, signal, 'one')).rejects.toMatchObject({ code: 'MISSING_CREDENTIAL' })
+
+    const resolveAccountToken = vi.fn()
+      .mockResolvedValueOnce({ ...managedToken, accountId: 'one' })
+      .mockResolvedValueOnce({ ...managedToken, accountId: 'two' })
+      .mockResolvedValueOnce(managedToken)
+    const service = new KiroUsageService({ resolveToken, resolveAccountToken, getRequest })
+    await expect(service.getForAccount(connection, signal, ' ')).rejects.toMatchObject({ code: 'MISSING_CREDENTIAL' })
+    await service.getForAccount(connection, signal, 'one')
+    await expect(service.getForAccount(connection, signal, 'one')).rejects.toMatchObject({ code: 'INVALID_CREDENTIAL' })
+    await expect(service.getForAccount(connection, signal, 'one')).rejects.toMatchObject({ code: 'INVALID_CREDENTIAL' })
+    expect(getRequest).toHaveBeenCalledTimes(1)
+    expect(resolveToken).not.toHaveBeenCalled()
+  })
+
+  it.each(['token', 'usage'])('cancels an explicit lookup cleared during %s resolution without caching a late result', async stage => {
+    let invalidate = true
+    let observed: AbortSignal | undefined
+    const getRequest = vi.fn(async () => {
+      if (invalidate && stage === 'usage') service.clear()
+      return { status: 200, body: response }
+    })
+    const service = new KiroUsageService({
+      resolveToken: vi.fn(),
+      resolveAccountToken: async (_route, signal, accountId) => {
+        observed = signal
+        if (invalidate && stage === 'token') service.clear()
+        return { ...managedToken, accountId }
+      },
+      getRequest,
+    })
+    const caller = new AbortController().signal
+    await expect(service.getForAccount(connection, caller, 'one')).rejects.toMatchObject({ code: 'ABORTED' })
+    expect(observed?.aborted).toBe(true)
+    expect(caller.aborted).toBe(false)
+    invalidate = false
+    await service.getForAccount(connection, caller, 'one')
+    expect(getRequest).toHaveBeenCalledTimes(stage === 'token' ? 1 : 2)
     expect(service.current(connection)).toBeUndefined()
   })
 

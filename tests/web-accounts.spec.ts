@@ -15,6 +15,7 @@ let home: string
 let ledger: KiroCreditLedger
 let directory: string
 let handler: (request: IncomingMessage, response: ServerResponse) => Promise<void>
+let getBalance: (id: string, force: boolean) => Promise<unknown>
 
 /** Drive one request through the registered Kiro API handler. */
 async function call(method: string, path: string, body?: unknown): Promise<{ status: number; value: any }> {
@@ -53,6 +54,7 @@ beforeEach(async () => {
   process.env.DSH_HOME = home
   directory = join(home, 'storages', 'kiro-auth')
   ledger = new KiroCreditLedger(join(home, 'storages', 'kiro-credits'))
+  getBalance = async () => { throw new Error('unexpected balance request') }
   const ctx = {
     emit: () => undefined,
     logger: { warn: () => undefined, error: () => undefined },
@@ -74,7 +76,8 @@ beforeEach(async () => {
     options: () => resolveAdapterOptions({ region: 'us-east-1' }),
     discovery: { current: () => undefined, clear: () => undefined, list: async () => [] },
     modelSettings: new FileModelSettingsStore(),
-    usage: { current: () => undefined, clear: () => undefined, get: async () => ({}) },
+    usage: { current: () => undefined, clear: () => undefined, get: async () => ({}),
+      getForAccount: (_connection: unknown, _signal: AbortSignal, id: string, force: boolean) => getBalance(id, force) },
     resolveToken: async () => { throw new Error('not used by these routes') },
   } as unknown as WebDependencies
   registerWebApi(ctx as never, dependencies)
@@ -139,6 +142,47 @@ describe('local credit API', () => {
 })
 
 describe('Kiro account API', () => {
+  it('renames a non-active account with optimistic locking and leaves credential revisions intact', async () => {
+    const store = new KiroAccountStore(directory)
+    const { accountId } = await store.upsert({ credential: credential('test-only-secret') })
+    await store.upsert({ credential: credential('other'), activate: true })
+    const before = await store.snapshot()
+    expect(before.activeAccountId).not.toBe(accountId)
+    const body = { accountId, revision: before.revision, label: '  个人  ' }
+    for (const label of ['', '    ', 'a\nb', 'x'.repeat(321), 42]) {
+      expect((await call('POST', '/kiro/api/accounts/rename', { ...body, label })).status).toBe(400)
+    }
+    const updated = await call('POST', '/kiro/api/accounts/rename', body)
+    expect(updated.status).toBe(200)
+    expect(JSON.stringify(updated.value)).not.toContain('test-only-secret')
+    expect((await store.snapshot()).activeAccountId).toBe(before.activeAccountId)
+    const row = (await store.snapshot()).accounts.find(a => a.id === accountId)
+    expect(row?.label).toBe('个人')
+    expect(row?.credentialRevision).toBe(before.accounts.find(a => a.id === accountId)?.credentialRevision)
+    expect((await call('POST', '/kiro/api/accounts/rename', body)).status).toBe(409)
+    expect((await call('POST', '/kiro/api/accounts/rename', { accountId, label: 'old tab' })).status).toBe(400)
+  })
+
+  it('queries only the requested stored account and discards responses after removal', async () => {
+    const store = new KiroAccountStore(directory)
+    const { accountId } = await store.upsert({ credential: credential('one') })
+    const active = await store.upsert({ credential: credential('two'), activate: true })
+    expect((await store.snapshot()).activeAccountId).toBe(active.accountId)
+    const path = '/kiro/api/accounts/usage'
+    const calls: unknown[] = []
+    getBalance = async (id, force) => { calls.push([id, force]); return { plan: 'example', rows: [] } }
+    expect((await call('POST', path, { accountId: 'unknown' })).status).toBe(404)
+    expect((await call('POST', path, { accountId, force: 'true' })).status).toBe(400)
+    const result = await call('POST', path, { accountId, force: true })
+    expect(result.value.value).toMatchObject({ accountId, usage: { plan: 'example' } })
+    expect(calls).toEqual([[accountId, true]])
+    expect((await store.snapshot()).activeAccountId).toBe(active.accountId)
+    getBalance = async () => { throw new Error('provider-private') }
+    expect(JSON.stringify(await call('POST', path, { accountId }))).not.toContain('provider-private')
+    getBalance = async () => { await store.remove(accountId); return { plan: 'removed' } }
+    expect((await call('POST', path, { accountId })).status).toBe(404)
+  })
+
   it('lists no accounts before anything is stored', async () => {
     const result = await call('GET', '/kiro/api/accounts')
     expect(result.status).toBe(200)

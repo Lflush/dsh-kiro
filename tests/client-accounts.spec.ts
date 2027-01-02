@@ -17,7 +17,9 @@ describe("settings page: several accounts", () => {
 
   it("switches accounts through the account API and re-reads usage", () => {
     expect(source).toContain("await api('/accounts/activate'")
-    expect(source).toContain('if (next?.authenticated) await refreshUsage()')
+    expect(source).toContain('if (changed) notifyQuotaChanged()')
+    expect(source).toContain('return () => controller.abort()')
+    expect(source).toContain('[credentialKey, balanceRefresh, !!status]')
   })
 
   it("names a replacement when the removed account is the active one", () => {

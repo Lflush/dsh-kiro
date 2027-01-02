@@ -601,6 +601,50 @@ export function registerWebApi(ctx: Context, dependencies: WebDependencies): voi
               sendJson(response, 200, { ok: true, value: await accountStore().snapshot() })
               return
             }
+            if (path === 'accounts/rename' && request.method === 'POST') {
+              const { accountId, revision, label } = await readJson(request)
+              if (typeof accountId !== 'string' || !accountId.trim() || typeof revision !== 'number'
+                || !Number.isSafeInteger(revision) || revision < 0 || typeof label !== 'string') {
+                sendJson(response, 400, { ok: false, error: 'Invalid Kiro account edit' })
+                return
+              }
+              try {
+                await accountStore().rename(accountId, label, revision)
+              } catch (cause) {
+                const code = (cause as { code?: string }).code
+                const http = code === 'REVISION_CONFLICT' ? 409 : code === 'ACCOUNT_NOT_FOUND' ? 404
+                  : code === 'INVALID_ACCOUNT_LABEL' ? 400 : 500
+                sendJson(response, http, { ok: false, error: 'Kiro account label could not be saved' })
+                return
+              }
+              sendJson(response, 200, { ok: true, value: await status() })
+              return
+            }
+            if (path === 'accounts/usage' && request.method === 'POST') {
+              const { accountId, force = false } = await readJson(request)
+              if (typeof accountId !== 'string' || !accountId.trim() || typeof force !== 'boolean') {
+                sendJson(response, 400, { ok: false, error: 'Invalid Kiro account balance request' })
+                return
+              }
+              const store = accountStore()
+              const stored = async () => (await store.snapshot()).accounts.some(row => row.id === accountId)
+              if (!await stored()) {
+                sendJson(response, 404, { ok: false, error: 'Kiro account unavailable' })
+                return
+              }
+              try {
+                const usage = await dependencies.usage.getForAccount(dependencies.options(), deadline(15_000), accountId, force)
+                const snapshot = await store.snapshot()
+                if (!snapshot.accounts.some(row => row.id === accountId)) {
+                  sendJson(response, 404, { ok: false, error: 'Kiro account unavailable' })
+                  return
+                }
+                sendJson(response, 200, { ok: true, value: { accountId, usage, revision: snapshot.revision } })
+              } catch {
+                sendJson(response, 502, { ok: false, error: 'Kiro account balance unavailable' })
+              }
+              return
+            }
             if (path === 'accounts/activate' && request.method === 'POST') {
               const body = await readJson(request)
               const accountId = requiredText(body.accountId, 'account id')

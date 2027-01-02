@@ -22,7 +22,7 @@ describe('settings page: importing a credential', () => {
   it('keys the close and the usage re-read on which credential is in force', () => {
     // Not on whether one exists: that is the bug this replaces.
     expect(source).toContain('const credentialKey = status?.authenticated')
-    expect(source).toContain('[status.credentialSource, status.authMethod, status.expiresAt].join')
+    expect(source).toContain('[status.credentialSource, status.activeAccountId, activeAccount?.credentialRevision, status.authMethod, status.expiresAt].join')
     const effectDependencies = [...source.matchAll(/\}, \[(credentialKey|status\?\.authenticated)\]\)/gu)]
       .map(match => match[1])
     expect(effectDependencies).toContain('credentialKey')
@@ -36,7 +36,9 @@ describe('settings page: importing a credential', () => {
     )
     expect(importBranch).toContain('setAuthOpen(false)')
     expect(importBranch).toContain('setSelectedMethod(null)')
-    expect(importBranch).toContain('await refreshUsage()')
+    expect(importBranch).toContain('refreshUsage()')
+    expect(source).toContain('setBalanceRefresh(value => value + 1)')
+    expect(source).toContain("method: force ? 'POST' : 'GET'")
     expect(importBranch).toContain('setNotice(noticeFor(next))')
   })
 

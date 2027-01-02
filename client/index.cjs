@@ -29,7 +29,24 @@ window.__ModuleLoader__.load({
       accountReady: 'Ready',
       accountNeedsRefresh: 'Refreshes on next use',
       accountNeedsLogin: 'Needs sign-in',
-      accountsHint: 'Requests use the active account. The choice applies to every session.',
+      accountsHint: 'Changing the active account affects all sessions. Checking a balance does not switch accounts.',
+      editLabel: 'Rename',
+      labelInput: 'Account label',
+      saveLabel: 'Save',
+      cancelLabel: 'Cancel',
+      labelInvalid: 'Use 1–320 characters without control characters.',
+      labelConflict: 'Accounts changed. Cancel and reopen Rename to review the current label.',
+      labelError: 'Could not save this label. Try again or reopen settings.',
+      labelSaved: 'Label saved',
+      editRemoved: 'Editing stopped because the account was removed.',
+      checkBalance: 'Check balance',
+      refreshBalance: 'Refresh balance',
+      hideBalance: 'Hide balance',
+      balanceFailed: 'Could not read this balance. Retry or sign in again.',
+      balanceEmpty: 'No quota breakdown was provided.',
+      balanceUnknown: 'Reset date unavailable',
+      balanceLeft: '{amount} left ({percent}%)',
+      expiresOn: 'Expires',
       signOutAll: 'Sign out all',
       signedOut: 'Not signed in',
       managed: 'Managed by dsh-kiro',
@@ -80,6 +97,15 @@ window.__ModuleLoader__.load({
       quotaUnlimited: 'no limit',
       quotaLeft: '{percent}% left',
       quotaTitle: 'Kiro usage',
+      alertEnabled: 'Low balance alerts',
+      alertNote: 'In this browser, highlight the lowest remaining percentage. This never switches accounts.',
+      alertLow: 'Low',
+      alertCritical: 'Critical',
+      alertInvalid: 'Use whole percentages: 1 ≤ critical < low ≤ 100.',
+      alertReset: 'Restore defaults',
+      alertSaved: 'Saved in this browser',
+      alertTemporary: 'Storage is unavailable. Changes apply only until this page reloads.',
+      alertBelow: 'Below',
       verified: 'Credential verified',
       verifiedModels: 'models available',
       savedCredential: 'Credentials saved',
@@ -216,7 +242,24 @@ window.__ModuleLoader__.load({
       accountReady: '可用',
       accountNeedsRefresh: '下次使用时刷新',
       accountNeedsLogin: '需要登录',
-      accountsHint: '请求使用当前账号，该选择对所有会话生效。',
+      accountsHint: '切换当前账号会影响所有会话。查看余额不会切换账号。',
+      editLabel: '改备注',
+      labelInput: '账号备注',
+      saveLabel: '保存',
+      cancelLabel: '取消',
+      labelInvalid: '请输入 1 到 320 个字符，不能包含控制字符。',
+      labelConflict: '账号列表已更改。请取消编辑，重新打开备注并确认最新内容。',
+      labelError: '备注未保存，请重试或重新打开设置。',
+      labelSaved: '备注已保存',
+      editRemoved: '账号已被移除，已结束备注编辑。',
+      checkBalance: '查看余额',
+      refreshBalance: '刷新余额',
+      hideBalance: '收起余额',
+      balanceFailed: '未能读取此账号的余额，请重试或重新登录。',
+      balanceEmpty: '服务端未提供额度明细。',
+      balanceUnknown: '未提供重置时间',
+      balanceLeft: '剩余 {amount}（{percent}%）',
+      expiresOn: '到期时间',
       signOutAll: '退出所有账号',
       signedOut: '未登录',
       managed: '由 dsh-kiro 管理',
@@ -267,6 +310,15 @@ window.__ModuleLoader__.load({
       quotaUnlimited: '无限制',
       quotaLeft: '剩余 {percent}%',
       quotaTitle: 'Kiro 用量',
+      alertEnabled: '低额度预警',
+      alertNote: '按各项额度中最低的剩余比例提醒，仅在当前浏览器生效，不自动切换账号。',
+      alertLow: '偏低',
+      alertCritical: '紧急',
+      alertInvalid: '请输入整数百分比：1 ≤ 紧急阈值 < 偏低阈值 ≤ 100。',
+      alertReset: '恢复默认',
+      alertSaved: '已保存到当前浏览器',
+      alertTemporary: '本地存储不可用，本次设置仅在刷新页面前有效。',
+      alertBelow: '低于',
       verified: '凭据已验证',
       verifiedModels: '个模型可用',
       savedCredential: '凭据已保存',
@@ -557,7 +609,8 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
 .dshk-quota{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border:1px solid #e5e7eb;border-radius:999px;background:#f9fafb;color:#4b5563;font-size:11px;font-weight:600;line-height:1.5;cursor:pointer;white-space:nowrap}
 .dshk-quota:hover{background:#f3f4f6}.dshk-quota:disabled{cursor:progress;opacity:.6}
 .dshk-quota-dot{width:6px;height:6px;flex:none;border-radius:50%;background:#10b981}
-.dshk-quota-low .dshk-quota-dot{background:#f59e0b}.dshk-quota-critical .dshk-quota-dot{background:#ef4444}
+.dshk-quota-low .dshk-quota-dot{background:var(--dsw-alias-state-warn-primary)}.dshk-quota-critical .dshk-quota-dot{background:var(--dsw-alias-state-error-primary)}
+.dshk-alerts{display:grid;gap:8px;margin-top:14px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:12px;font-size:12px;color:var(--dsw-alias-label-primary)}.dshk-alerts label,.dshk-alert-fields{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.dshk-alert-fields{gap:8px 12px}.dshk-alert-fields .dshk-input{width:65px;min-width:0;padding:6px}.dshk-alerts small{font-size:11px;color:var(--dsw-alias-label-secondary)}.dshk-alerts [role=alert],.dshk-warn-critical{color:var(--dsw-alias-state-error-primary)}.dshk-warn-low{color:var(--dsw-alias-state-warn-primary)}.dshk-warn-critical,.dshk-warn-low{font-size:12px;font-weight:600}.dshk-alerts :focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .dshk-usage{display:grid;gap:11px;margin-top:13px;padding-top:13px;border-top:1px solid #eef0f3}.dshk-usage-row{display:grid;gap:6px}.dshk-usage-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:12px}.dshk-usage-name{font-weight:650}.dshk-usage-metric{color:#64748b;text-align:right}.dshk-bar{height:6px;overflow:hidden;border-radius:999px;background:#eef0f3}.dshk-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#8b5cf6,#6366f1)}.dshk-usage-foot{display:flex;justify-content:space-between;gap:12px;color:#94a3b8;font-size:10px}
 .dshk-context{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid #eef0f3}
 .dshk-context-label{font-size:12px;font-weight:650;color:#4b5563}
@@ -614,7 +667,12 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
 .dshk-error{margin-top:10px;padding:9px 11px;border-radius:9px;background:#fef2f2;color:#b91c1c;font-size:12px;white-space:pre-wrap}
 .dshk-notice{margin-top:10px;padding:9px 11px;border-radius:9px;background:#f0fdf4;color:#15803d;font-size:12px}
 .dshk-empty{padding:18px;text-align:center;color:#9ca3af;font-size:13px}
-.dshk-accounts{display:grid;gap:7px;margin-top:11px}
+.dshk-accounts{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:11px}
+.dshk-accounts .dshk-account{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;background:var(--dsw-alias-bg-layer-1);border-color:var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary)}
+.dshk-accounts .dshk-account-active{border-color:var(--dsw-alias-brand-primary)}.dshk-accounts .dshk-account-name{overflow-wrap:anywhere;flex-wrap:wrap}.dshk-accounts .dshk-account-sub{color:var(--dsw-alias-label-secondary)}
+.dshk-accounts .dshk-account-actions,.dshk-rename{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.dshk-accounts .dshk-danger{margin-inline-start:auto}.dshk-rename input{min-width:0;flex:1 1 150px}.dshk-accounts :is(button,input):focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.dshk-accounts [role=alert]{color:var(--dsw-alias-state-error-primary);font-size:12px}.dshk-accounts .dshk-label-saved{color:var(--dsw-alias-label-secondary);font-size:12px}
+.dshk-wrap .dshk-usage{border-color:var(--dsw-alias-border-l1);margin-top:10px;padding-top:10px;overflow-wrap:anywhere}.dshk-accounts .dshk-usage{margin-top:0}.dshk-wrap .dshk-usage-foot{font-size:11px;flex-wrap:wrap;gap:5px;color:var(--dsw-alias-label-secondary)}.dshk-wrap .dshk-usage-metric{color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}.dshk-wrap .dshk-bar{background:var(--dsw-alias-bg-layer-2)}.dshk-wrap .dshk-fill{background:var(--dsw-alias-state-success-primary)}
 .dshk-account{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border:1px solid #eef0f3;border-radius:10px;background:#fcfcfd}
 .dshk-account-active{border-color:#c4b5fd;background:#faf8ff}
 .dshk-account-text{display:grid;gap:2px;min-width:0}
@@ -877,6 +935,94 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
       }))
     }
 
+    const ALERT_KEY = 'dsh-kiro.quota-alerts.v1'
+    const defaultAlerts = { enabled: true, low: 20, critical: 5 }
+    const alertListeners = new Set()
+    const quotaListeners = new Set()
+    let temporaryAlerts
+    function validAlerts(value) {
+      return typeof value?.enabled === 'boolean' && Number.isInteger(value.low) && Number.isInteger(value.critical)
+        && value.critical >= 1 && value.critical < value.low && value.low <= 100
+    }
+    function readAlerts() {
+      if (temporaryAlerts) return temporaryAlerts
+      try {
+        const stored = JSON.parse(window.localStorage.getItem(ALERT_KEY))
+        if (validAlerts(stored)) return { enabled: stored.enabled, critical: stored.critical, low: stored.low }
+      } catch { /* A damaged preference is not a reason to hide the quota. */ }
+      return defaultAlerts
+    }
+    function syncAlerts(event) {
+      if (event && event.key !== null && event.key !== ALERT_KEY) return
+      const value = readAlerts()
+      for (const notify of alertListeners) notify(value)
+    }
+    function useQuotaAlerts() {
+      const [alerts, setAlerts] = useState(readAlerts)
+      useEffect(() => {
+        if (!alertListeners.size) window.addEventListener('storage', syncAlerts)
+        alertListeners.add(setAlerts)
+        return () => {
+          alertListeners.delete(setAlerts)
+          if (!alertListeners.size) window.removeEventListener('storage', syncAlerts)
+        }
+      }, [])
+      return alerts
+    }
+    function useQuotaAlertSettings(t, alerts) {
+      const [draft, setDraft] = useState(null)
+      const [feedback, setFeedback] = useState('')
+      const current = draft || alerts
+      const values = { enabled: current.enabled, low: Number(current.low), critical: Number(current.critical) }
+      const valid = validAlerts(values)
+      function save(next) {
+        if (!validAlerts(next)) return
+        try {
+          window.localStorage.setItem(ALERT_KEY, JSON.stringify(next))
+          temporaryAlerts = undefined
+        } catch { temporaryAlerts = next }
+        syncAlerts(); setDraft(null)
+        setFeedback(temporaryAlerts ? 'alertTemporary' : 'alertSaved')
+      }
+      function field(key, name) {
+        return React.createElement('label', null, `${t(name)} · ${t('alertBelow')}`,
+          React.createElement('input', { className: 'dshk-input', type: 'number', min: 1, max: 100, step: 1,
+            'aria-label': `${t(name)} (%)`, 'aria-invalid': !valid, value: current[key],
+            onChange: event => { setFeedback(''); setDraft({ ...current, [key]: event.target.value }) },
+            onKeyDown: event => { if (event.key === 'Enter' && valid) save(values) } }), '%')
+      }
+      return React.createElement('div', { className: 'dshk-alerts' },
+        React.createElement('label', null, React.createElement('input', { type: 'checkbox', className: 'dshk-check',
+          checked: alerts.enabled, onChange: event => save({ ...alerts, enabled: event.target.checked }) }), t('alertEnabled')),
+        React.createElement('small', null, t('alertNote')),
+        alerts.enabled && React.createElement('div', { className: 'dshk-alert-fields' },
+          field('low', 'alertLow'), field('critical', 'alertCritical'),
+          React.createElement('button', { className: 'dshk-btn', type: 'button', disabled: !valid || !draft,
+            onClick: () => save(values) }, t('saveLabel')),
+          React.createElement('button', { className: 'dshk-btn', type: 'button', onClick: () => save(defaultAlerts) }, t('alertReset'))),
+        !valid && React.createElement('div', { role: 'alert' }, t('alertInvalid')),
+        feedback && React.createElement('small', { role: 'status' }, t(feedback)))
+    }
+    function alertLevel(percent, alerts) {
+      if (!alerts.enabled || !Number.isFinite(percent)) return ''
+      return percent < alerts.critical ? 'critical' : percent < alerts.low ? 'low' : ''
+    }
+    function balanceDate(t, usage, row) {
+      const date = row.resetAt || usage.resetAt
+      if (!date) return t('balanceUnknown')
+      const expires = (row.kind === 'bonus' || row.kind === 'addon') && date !== usage.resetAt
+      return `${t(expires ? 'expiresOn' : 'resets')} ${formatDate(date)}`
+    }
+    function quotaWarning(t, usage, alerts) {
+      const row = tightestRow(usage)
+      const level = alertLevel(row?.unlimited ? undefined : row?.remainingPercent, alerts)
+      return level && React.createElement('div', { className: `dshk-warn-${level}`, role: 'status' },
+        `${row.label} · ${t(level === 'critical' ? 'alertCritical' : 'alertLow')} · ${t('alertBelow')} ${alerts[level]}%`)
+    }
+    function notifyQuotaChanged() {
+      for (const notify of quotaListeners) notify()
+    }
+
     /** Percentage at the precision a quota figure is worth. */
     function formatPercent(value) {
       if (!Number.isFinite(value)) return '0'
@@ -905,6 +1051,8 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
     }
 
     function KiroQuota({ ctx, ns = NS, directory }) {
+      const alerts = useQuotaAlerts()
+      const pending = React.useRef(null)
       const t = useMemo(() => translator(ctx, ns), [ctx, ns])
       const [usage, setUsage] = useState(undefined)
       const [busy, setBusy] = useState(false)
@@ -923,12 +1071,17 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
       const eligible = isKiroModel(selected)
 
       const load = useCallback(async (force) => {
+        pending.current?.abort()
+        const controller = new AbortController()
+        pending.current = controller
         try {
-          setUsage(await api('/usage', force ? { method: 'POST' } : undefined))
+          const value = await api('/usage', { signal: controller.signal, ...force ? { method: 'POST' } : {} })
+          if (controller.signal.aborted) return
+          setUsage(value)
           setFailed(false)
         } catch {
           // A figure that only decorates the composer must not grow an error box.
-          setFailed(true)
+          if (!controller.signal.aborted) setFailed(true)
         }
       }, [])
 
@@ -936,12 +1089,13 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
         // A session routed elsewhere has nothing to spend here, and polling for
         // it would read a quota the user is not using.
         if (!eligible) return undefined
-        let active = true
-        void load(false)
+        const reload = () => { setUsage(undefined); void load(false) }
+        quotaListeners.add(reload)
+        reload()
         // The Host caches usage for five minutes, so this reads the cache and
         // reaches the provider only when that entry has expired.
-        const timer = window.setInterval(() => { if (active) void load(false) }, 300000)
-        return () => { active = false; window.clearInterval(timer) }
+        const timer = window.setInterval(() => { void load(false) }, 300000)
+        return () => { quotaListeners.delete(reload); pending.current?.abort(); window.clearInterval(timer) }
       }, [eligible, load])
 
       if (!eligible || failed || usage === undefined) return null
@@ -951,8 +1105,11 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
       const unlimited = row.unlimited === true || !Number.isFinite(row.remainingPercent)
       const percent = unlimited ? undefined : row.remainingPercent
       const label = unlimited ? t('quotaUnlimited') : t('quotaLeft').replace('{percent}', formatPercent(percent))
-      const tone = percent === undefined ? '' : percent < 5 ? ' dshk-quota-critical' : percent < 20 ? ' dshk-quota-low' : ''
+      const level = alertLevel(percent, alerts)
+      const tone = level ? ` dshk-quota-${level}` : ''
+      const warning = level ? t(level === 'critical' ? 'alertCritical' : 'alertLow') : ''
       const detail = [
+        warning,
         usage.plan,
         ...(Array.isArray(usage.rows) ? usage.rows : []).map((entry) => {
           const amount = entry.unlimited === true
@@ -961,8 +1118,7 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
           const left = entry.unlimited === true || !Number.isFinite(entry.remainingPercent)
             ? ''
             : ` · ${formatPercent(entry.remainingPercent)}% ${t('remaining')}`
-          const reset = entry.resetAt ? ` · ${t('resets')} ${formatDate(entry.resetAt)}` : ''
-          return `${entry.label}: ${amount}${left}${reset}`
+          return `${entry.label}: ${amount}${left} · ${balanceDate(t, usage, entry)}`
         }),
         usage.fetchedAt ? `${t('updated')} ${formatDate(usage.fetchedAt)}` : '',
       ].filter(Boolean).join('\n')
@@ -971,7 +1127,7 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
         className: `dshk-quota${tone}`,
         type: 'button',
         title: detail,
-        'aria-label': `${t('quotaTitle')}: ${label}`,
+        'aria-label': [t('quotaTitle'), label, warning].filter(Boolean).join(' · '),
         disabled: busy,
         onClick: () => {
           setBusy(true)
@@ -1243,6 +1399,136 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
         React.createElement('p', { className: 'dshk-stats-note' }, t('statsHint')))
     }
 
+    function balancePanel(t, usage, alerts, title) {
+      const rows = usage.rows || []
+      return React.createElement('div', { className: 'dshk-usage' },
+        React.createElement('div', { className: 'dshk-usage-top' },
+          React.createElement('span', { className: 'dshk-heading' }, title),
+          React.createElement('span', { className: 'dshk-plan' }, usage.plan)),
+        quotaWarning(t, usage, alerts),
+        rows.length === 0 && React.createElement('div', { className: 'dshk-meta' }, t('balanceEmpty')),
+        rows.map(row => {
+          const bounded = !row.unlimited && Number.isFinite(row.remainingPercent)
+          const remaining = Number.isFinite(row.remaining) ? row.remaining : Math.max(0, row.limit - row.used)
+          const left = bounded ? t('balanceLeft').replace('{amount}', formatAmount(remaining))
+            .replace('{percent}', formatPercent(row.remainingPercent)) : t('unlimited')
+          return React.createElement('div', { className: 'dshk-usage-row', key: row.id },
+            React.createElement('div', { className: 'dshk-usage-top' },
+              React.createElement('span', { className: 'dshk-usage-name' }, row.label),
+              React.createElement('span', { className: 'dshk-usage-metric' },
+                `${formatAmount(row.used)}${bounded ? ` / ${formatAmount(row.limit)}` : ''} ${t('used')} · ${left}`)),
+            bounded && React.createElement('div', { className: 'dshk-bar', 'aria-hidden': true },
+              React.createElement('div', { className: 'dshk-fill',
+                style: { width: `${Math.max(0, Math.min(100, row.remainingPercent))}%` } })),
+            React.createElement('div', { className: 'dshk-usage-foot' }, balanceDate(t, usage, row)))
+        }),
+        React.createElement('div', { className: 'dshk-usage-foot' }, `${t('updated')} ${formatDate(usage.fetchedAt)}`))
+    }
+
+    // Non-active balances live only in this view. Key them by both account and
+    // credential generation so a re-login cannot display a previous plan.
+    function useAccountTools(t, status, setStatus, busy, setBusy, alerts, setNotice) {
+      const [draft, setDraft] = useState(null)
+      const [saved, setSaved] = useState('')
+      const [balances, setBalances] = useState(() => new Map())
+      const pending = React.useRef(new Map())
+      const revision = status?.accounts?.revision
+      const activeId = status?.accounts?.activeAccountId
+      const accountKey = account => JSON.stringify([account.id, account.credentialRevision])
+      useEffect(() => {
+        if (draft && !status?.accounts?.accounts?.some(row => row.id === draft.id)) {
+          setDraft(null); setNotice(t('editRemoved'))
+        }
+      }, [draft, status?.accounts, t, setNotice])
+      useEffect(() => {
+        setDraft(null); setSaved(''); setBalances(new Map())
+        return () => {
+          for (const request of pending.current.values()) request.abort()
+          pending.current.clear()
+        }
+      }, [activeId])
+
+      const rename = async () => {
+        const label = draft.label.trim()
+        if (busy || !label || draft.invalid || draft.conflict) return
+        setBusy('rename')
+        try {
+          const next = await api('/accounts/rename', { method: 'POST',
+            body: JSON.stringify({ accountId: draft.id, label, revision: draft.revision }) })
+          setStatus(next); setDraft(null); setSaved(draft.id)
+        } catch {
+          // Refresh the document, but never silently retry an edit against a newer revision.
+          let conflict = false
+          try {
+            const next = await api('/status')
+            conflict = next.accounts?.revision !== draft.revision
+            if (conflict) setStatus(next)
+          } catch { /* Keep the unsaved draft available for retry. */ }
+          setDraft({ ...draft, conflict, error: conflict ? 'labelConflict' : 'labelError' })
+        } finally { setBusy('') }
+      }
+      const updateBalance = (key, entry) => setBalances(previous => {
+        const next = new Map(previous)
+        if (entry) next.set(key, entry)
+        else next.delete(key)
+        return next
+      })
+      const inspect = async account => {
+        const key = accountKey(account)
+        if (pending.current.has(key)) return
+        const controller = new AbortController()
+        pending.current.set(key, controller)
+        const previous = balances.get(key)?.usage
+        updateBalance(key, { loading: true, usage: previous })
+        try {
+          const result = await api('/accounts/usage', { signal: controller.signal, method: 'POST',
+            body: JSON.stringify({ accountId: account.id, force: !!previous }) })
+          if (controller.signal.aborted) return
+          if (result.accountId !== account.id || !Array.isArray(result.usage?.rows)) throw new Error('Invalid balance')
+          updateBalance(key, { usage: result.usage })
+        } catch {
+          if (!controller.signal.aborted) updateBalance(key, { failed: true, usage: previous })
+        } finally {
+          if (pending.current.get(key) === controller) pending.current.delete(key)
+        }
+      }
+      return account => {
+        const key = accountKey(account)
+        const entry = account.active ? undefined : balances.get(key)
+        const editing = draft?.id === account.id
+        const actions = React.createElement(React.Fragment, null,
+          React.createElement('button', { className: 'dshk-btn', type: 'button', disabled: !!busy || !!draft,
+            onClick: () => { setSaved(''); setDraft({ id: account.id, label: account.label, revision }) } }, t('editLabel')),
+          !account.active && React.createElement('button', { type: 'button', className: 'dshk-btn',
+            disabled: !!busy || !!entry?.loading || account.state === 'unusable', onClick: () => inspect(account) },
+            t(entry?.loading ? 'refreshingUsage' : entry?.usage ? 'refreshBalance' : 'checkBalance')),
+          entry && !entry.loading && React.createElement('button', { type: 'button', className: 'dshk-btn',
+            onClick: () => updateBalance(key) }, t('hideBalance')))
+        const detail = React.createElement(React.Fragment, null,
+          editing && React.createElement('form', { className: 'dshk-rename',
+            onSubmit: event => { event.preventDefault(); return rename() },
+            onKeyDown: event => { if (!busy && event.key === 'Escape') { event.stopPropagation(); setDraft(null) } } },
+            React.createElement('input', { type: 'text', className: 'dshk-input', 'aria-label': t('labelInput'),
+              autoFocus: true, maxLength: 320, autoComplete: 'off', value: draft.label, disabled: !!busy || !!draft.conflict,
+              'aria-invalid': !!draft.invalid,
+              onChange: event => {
+                const label = event.target.value
+                const invalid = !label.trim() || label.length > 320 || /[\u0000-\u001f\u007f-\u009f]/u.test(label)
+                setDraft({ ...draft, label, invalid, error: invalid ? 'labelInvalid' : '' })
+              } }),
+            React.createElement('button', { type: 'submit', className: 'dshk-btn dshk-primary',
+              disabled: !!busy || !!draft.invalid || !!draft.conflict || draft.label.trim() === account.label },
+              t(busy === 'rename' ? 'saving' : 'saveLabel')),
+            React.createElement('button', { type: 'button', className: 'dshk-btn', disabled: !!busy,
+              onClick: () => setDraft(null) }, t('cancelLabel'))),
+          editing && draft.error && React.createElement('div', { role: 'alert' }, t(draft.error)),
+          saved === account.id && React.createElement('div', { role: 'status', className: 'dshk-label-saved' }, t('labelSaved')),
+          entry?.failed && React.createElement('div', { role: 'alert' }, t('balanceFailed')),
+          entry?.usage && balancePanel(t, entry.usage, alerts, t('usage')))
+        return { actions, detail }
+      }
+    }
+
     const emptyFilters = { search: '', family: '', rate: '', stars: false }
     const modelRate = model => Number.isFinite(model.rateMultiplier) && model.rateMultiplier >= 0
       ? String(model.rateMultiplier) : 'unknown'
@@ -1291,8 +1577,10 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
       const [authOpen, setAuthOpen] = useState(false)
       const [selectedMethod, setSelectedMethod] = useState(null)
       const [copiedAuthUrl, setCopiedAuthUrl] = useState(false)
-      const [usage, setUsage] = useState(undefined)
-      const [usageError, setUsageError] = useState('')
+      const [activeBalance, setActiveBalance] = useState(null)
+      const [balanceRefresh, setBalanceRefresh] = useState(0)
+      const lastRefresh = React.useRef(0)
+      const lastIdentity = React.useRef(undefined)
       const [notice, setNotice] = useState('')
       // Set while the dialog is re-authenticating an existing account rather
       // than adding one; empty means the next login lands on a new account.
@@ -1324,9 +1612,16 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
       // a signed-out page changes `authenticated`, but importing a key while a
       // Kiro IDE credential is already present does not — and that is exactly
       // when the dialog must close and the usage card must be re-read.
+      const accountList = Array.isArray(status?.accounts?.accounts) ? status.accounts.accounts : []
+      const alerts = useQuotaAlerts()
+      const alertSettings = useQuotaAlertSettings(t, alerts)
+      const accountTools = useAccountTools(t, status, setStatus, busy, setBusy, alerts, setNotice)
+      const activeAccount = accountList.find(account => account.active)
       const credentialKey = status?.authenticated
-        ? [status.credentialSource, status.authMethod, status.expiresAt].join('|')
+        ? [status.credentialSource, status.activeAccountId, activeAccount?.credentialRevision, status.authMethod, status.expiresAt].join('|')
         : ''
+      const usage = activeBalance?.key === credentialKey ? activeBalance.value : undefined
+      const usageError = activeBalance?.key === credentialKey ? activeBalance.error : ''
 
       useEffect(() => {
         if (credentialKey === '') return
@@ -1335,18 +1630,23 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
       }, [credentialKey])
 
       useEffect(() => {
-        if (credentialKey === '') {
-          setUsage(undefined)
-          setUsageError('')
-          return undefined
-        }
-        let active = true
-        if (status?.usage) setUsage(status.usage)
-        void api('/usage').then((value) => {
-          if (active) { setUsage(value); setUsageError('') }
-        }).catch((cause) => { if (active) setUsageError(cause.message) })
-        return () => { active = false }
-      }, [credentialKey])
+        if (!status) return
+        const changed = lastIdentity.current !== undefined && lastIdentity.current !== credentialKey
+        lastIdentity.current = credentialKey
+        if (changed) notifyQuotaChanged()
+        if (!credentialKey) { setActiveBalance(null); return }
+        const controller = new AbortController()
+        const force = lastRefresh.current !== balanceRefresh
+        lastRefresh.current = balanceRefresh
+        const key = credentialKey
+        setActiveBalance(previous => ({ key, loading: true, value: previous?.key === key ? previous.value : undefined }))
+        void api('/usage', { method: force ? 'POST' : 'GET', signal: controller.signal }).then(value => {
+          if (!controller.signal.aborted) setActiveBalance({ key, value })
+        }).catch(cause => {
+          if (!controller.signal.aborted) setActiveBalance(previous => ({ ...previous, loading: false, error: cause.message }))
+        })
+        return () => controller.abort()
+      }, [credentialKey, balanceRefresh, !!status])
 
       useEffect(() => {
         if (notice === '') return undefined
@@ -1365,13 +1665,7 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
         return t('savedCredential')
       }, [t])
 
-      const refreshUsage = useCallback(async () => {
-        setBusy('usage'); setUsageError('')
-        try { setUsage(await api('/usage', { method: 'POST' })) }
-        catch (cause) { setUsageError(cause.message) } finally { setBusy('') }
-      }, [])
-
-      const accountList = Array.isArray(status?.accounts?.accounts) ? status.accounts.accounts : []
+      const refreshUsage = useCallback(() => setBalanceRefresh(value => value + 1), [])
 
       const login = useCallback(async (requestedMethod) => {
         const activeMethod = typeof requestedMethod === 'string' ? requestedMethod : method
@@ -1413,7 +1707,7 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
               credentials: '',
             }))
             setNotice(noticeFor(next))
-            await refreshUsage()
+            refreshUsage()
             return
           }
           const flow = await api('/login', {
@@ -1460,10 +1754,8 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
         try {
           const next = await api('/accounts/activate', { method: 'POST', body: JSON.stringify({ accountId }) })
           setStatus(next)
-          if (next?.authenticated) await refreshUsage()
-          else setUsage(undefined)
         } catch (cause) { setError(cause.message) } finally { setBusy('') }
-      }, [refreshUsage])
+      }, [])
 
       const removeAccount = useCallback(async (account) => {
         // The service requires a replacement when the active account goes while
@@ -1480,10 +1772,8 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
             }),
           })
           setStatus(next)
-          if (next?.authenticated) await refreshUsage()
-          else { setUsage(undefined); setUsageError('') }
         } catch (cause) { setError(cause.message) } finally { setBusy('') }
-      }, [accountList, refreshUsage, t])
+      }, [accountList, t])
 
       useEffect(() => {
         if (!authOpen) return undefined
@@ -1761,8 +2051,8 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
                 ? t('addAccount')
                 : status?.authenticated ? t('connectManaged') : t('connectKiro')),
               status?.authenticated && React.createElement('button', {
-                className: 'dshk-btn', disabled: !!busy, onClick: refreshUsage,
-              }, busy === 'usage' ? t('refreshingUsage') : t('refreshUsage')),
+                className: 'dshk-btn', disabled: !!busy || !!activeBalance?.loading, onClick: refreshUsage,
+              }, activeBalance?.loading ? t('refreshingUsage') : t('refreshUsage')),
               status?.credentialSource === 'dsh' && React.createElement('button', {
                 className: 'dshk-btn', disabled: !!busy, onClick: logout,
               }, accountList.length > 1 ? t('signOutAll') : t('logout')))),
@@ -1771,8 +2061,9 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
             React.createElement('span', null, accountLabel),
             status?.region && React.createElement('span', null, `· ${status.region}`)),
           accountList.length > 0 && React.createElement(React.Fragment, null,
-            React.createElement('div', { className: 'dshk-accounts' }, accountList.map((account) =>
-              React.createElement('div', {
+            React.createElement('div', { className: 'dshk-accounts' }, accountList.map((account) => {
+              const tools = accountTools(account)
+              return React.createElement('div', {
                 className: `dshk-account${account.active ? ' dshk-account-active' : ''}`, key: account.id,
               },
               React.createElement('div', { className: 'dshk-account-text' },
@@ -1788,6 +2079,7 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
                       : account.state === 'refresh-required' ? t('accountNeedsRefresh') : t('accountNeedsLogin'),
                   ].filter(Boolean).join(' · '))),
               React.createElement('div', { className: 'dshk-account-actions' },
+                tools.actions,
                 !account.active && React.createElement('button', {
                   className: 'dshk-btn', type: 'button', disabled: !!busy,
                   onClick: () => activateAccount(account.id),
@@ -1799,7 +2091,10 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
                 React.createElement('button', {
                   className: 'dshk-btn dshk-danger', type: 'button', disabled: !!busy,
                   onClick: () => removeAccount(account),
-                }, t('removeAccount')))))),
+                }, t('removeAccount'))),
+              tools.detail,
+              account.active && usage && balancePanel(t, usage, alerts, t('usage')))
+            })),
             React.createElement('div', { className: 'dshk-meta' }, t('accountsHint'))),
           status?.authenticated && React.createElement('div', { className: 'dshk-meta dshk-details' },
             status.authMethod && `${t('authMethod')}: ${status.authMethod}`,
@@ -1808,27 +2103,8 @@ textarea.dshk-input{min-height:78px;resize:vertical;font-family:ui-monospace,SFM
           status?.credentialSource === 'kiro' && React.createElement('div', {
             className: 'dshk-meta dshk-details',
           }, t('externalHint')),
-          status?.authenticated && usage && React.createElement('div', { className: 'dshk-usage' },
-            React.createElement('div', { className: 'dshk-usage-top' },
-              React.createElement('span', { className: 'dshk-heading' }, t('usage')),
-              React.createElement('span', { className: 'dshk-plan' }, usage.plan)),
-            (usage.rows || []).map((row) => React.createElement('div', { className: 'dshk-usage-row', key: row.id },
-              React.createElement('div', { className: 'dshk-usage-top' },
-                React.createElement('span', { className: 'dshk-usage-name' }, row.label),
-                React.createElement('span', { className: 'dshk-usage-metric' },
-                  row.unlimited
-                    // The plan reports no usable bound, so there is no percentage
-                    // to show: inventing one would misstate the account.
-                    ? `${formatAmount(row.used)} ${t('used')} · ${t('unlimited')}`
-                    : `${formatAmount(row.used)} / ${formatAmount(row.limit)} ${t('used')} · ${formatAmount(row.remainingPercent)}% ${t('remaining')}`)),
-              React.createElement('div', { className: 'dshk-bar' },
-                React.createElement('div', {
-                  className: 'dshk-fill',
-                  style: { width: `${row.unlimited ? 100 : Math.max(0, Math.min(100, row.remainingPercent || 0))}%` },
-                })),
-              React.createElement('div', { className: 'dshk-usage-foot' },
-                React.createElement('span', null, row.resetAt ? `${t('resets')} ${formatDate(row.resetAt)}` : ''),
-                React.createElement('span', null, `${t('updated')} ${formatDate(usage.fetchedAt)}`))))),
+          status?.authenticated && !activeAccount && usage && balancePanel(t, usage, alerts, t('usage')),
+          alertSettings,
           React.createElement('label', { className: 'dshk-pref' },
             React.createElement('input', {
               className: 'dshk-check',

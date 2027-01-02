@@ -30,6 +30,8 @@ export type UsageGetRequest = typeof getJson;
 export type UsagePostRequest = typeof postJsonWithHeaders;
 export interface KiroUsageServiceOptions {
     resolveToken: (connection: KiroConnectionOptions, signal: AbortSignal) => Promise<KiroToken>;
+    /** Resolve only the named managed account, never the default or IDE fallback. */
+    resolveAccountToken?: (connection: KiroConnectionOptions, signal: AbortSignal, accountId: string) => Promise<KiroToken>;
     getRequest?: UsageGetRequest;
     postRequest?: UsagePostRequest;
     cacheTtlMs?: number;
@@ -53,10 +55,14 @@ export declare class KiroUsageService {
     private readonly postRequest;
     private readonly cacheTtlMs;
     private readonly cache;
-    private epoch;
+    private generation;
+    private lastDefault;
     constructor(options: KiroUsageServiceOptions);
-    private key;
     clear(): void;
+    /** Status only reflects a default lookup, even if an explicit lookup used the same account. */
     current(connection: KiroConnectionOptions): KiroUsage | undefined;
     get(connection: KiroConnectionOptions, signal: AbortSignal, force?: boolean): Promise<KiroUsage>;
+    /** Look up a managed account without changing the credential used by chat. */
+    getForAccount(connection: KiroConnectionOptions, signal: AbortSignal, accountId: string, force?: boolean): Promise<KiroUsage>;
+    private lookup;
 }

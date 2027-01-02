@@ -777,6 +777,17 @@ export class KiroAccountStore {
     })
   }
 
+  /** Change presentation metadata only, without rotating credentials or selecting an account. */
+  async rename(accountId: string, label: string, expectedRevision: number): Promise<void> {
+    const name = boundedText(label, 320)?.trim()
+    if (!name || /[\u0080-\u009f]/u.test(label)) fail('Invalid Kiro account label', 'INVALID_ACCOUNT_LABEL')
+    await this.mutate(document => {
+      const account = this.account(document, accountId)
+      account.label = name
+      account.updatedAt = Math.max(account.updatedAt, Date.now())
+    }, { expectedRevision })
+  }
+
   /**
    * Select the account later requests use.
    * @param accountId - the account to activate.
@@ -857,4 +868,3 @@ export class KiroAccountStore {
     })
   }
 }
-

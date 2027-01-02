@@ -202,6 +202,8 @@ export declare class KiroAccountStore {
     upsert(input: KiroAccountUpsert): Promise<{
         accountId: string;
     }>;
+    /** Change presentation metadata only, without rotating credentials or selecting an account. */
+    rename(accountId: string, label: string, expectedRevision: number): Promise<void>;
     /**
      * Select the account later requests use.
      * @param accountId - the account to activate.

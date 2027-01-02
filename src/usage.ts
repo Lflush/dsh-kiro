@@ -47,6 +47,8 @@ export type UsagePostRequest = typeof postJsonWithHeaders
 
 export interface KiroUsageServiceOptions {
   resolveToken: (connection: KiroConnectionOptions, signal: AbortSignal) => Promise<KiroToken>
+  /** Resolve only the named managed account, never the default or IDE fallback. */
+  resolveAccountToken?: (connection: KiroConnectionOptions, signal: AbortSignal, accountId: string) => Promise<KiroToken>
   getRequest?: UsageGetRequest
   postRequest?: UsagePostRequest
   cacheTtlMs?: number
@@ -246,7 +248,13 @@ export class KiroUsageService {
   private readonly postRequest: UsagePostRequest
   private readonly cacheTtlMs: number
   private readonly cache = new Map<string, CacheEntry>()
-  private epoch = 0
+  private generation = new AbortController()
+  private lastDefault: {
+    key: string
+    region: string
+    profileArn: string | undefined
+    proxyUrl: string | undefined
+  } | undefined
 
   constructor(private readonly options: KiroUsageServiceOptions) {
     this.getRequest = options.getRequest ?? getJson
@@ -254,39 +262,70 @@ export class KiroUsageService {
     this.cacheTtlMs = options.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS
   }
 
-  private key(connection: KiroConnectionOptions, token: KiroToken): string {
-    return `${connection.region ?? token.region}\u0000${connection.profileArn ?? token.profileArn ?? ''}\u0000${connection.proxyUrl ?? ''}`
-  }
-
   clear(): void {
-    this.epoch++
+    const previous = this.generation
+    this.generation = new AbortController()
     this.cache.clear()
+    this.lastDefault = undefined
+    previous.abort(new LlmError('Kiro account changed during usage refresh', 'ABORTED'))
   }
 
+  /** Status only reflects a default lookup, even if an explicit lookup used the same account. */
   current(connection: KiroConnectionOptions): KiroUsage | undefined {
-    const suffix = `\u0000${connection.proxyUrl ?? ''}`
-    const prefix = connection.region === undefined ? undefined : `${connection.region}\u0000`
-    for (const [key, entry] of this.cache) {
-      if (key.endsWith(suffix) && (prefix === undefined || key.startsWith(prefix))) return entry.usage
-    }
-    return undefined
+    const last = this.lastDefault
+    if (last === undefined || last.proxyUrl !== connection.proxyUrl
+      || (connection.region !== undefined && last.region !== connection.region)
+      || (connection.profileArn !== undefined && last.profileArn !== connection.profileArn)) return undefined
+    return this.cache.get(last.key)?.usage
   }
 
-  async get(
+  get(
     connection: KiroConnectionOptions,
     signal: AbortSignal,
     force = false,
   ): Promise<KiroUsage> {
-    const epoch = this.epoch
-    const token = await this.options.resolveToken(connection, signal)
+    return this.lookup(connection, signal, force)
+  }
+
+  /** Look up a managed account without changing the credential used by chat. */
+  async getForAccount(
+    connection: KiroConnectionOptions,
+    signal: AbortSignal,
+    accountId: string,
+    force = false,
+  ): Promise<KiroUsage> {
+    if (text(accountId) === undefined) throw new LlmError('Kiro account id is required', 'MISSING_CREDENTIAL')
+    // A configured profile belongs to the default route. Resolve and query this
+    // account with its own profile, including on both fallback endpoints.
+    const { profileArn: _profileArn, ...scoped } = connection
+    return this.lookup(scoped, signal, force, accountId)
+  }
+
+  private async lookup(
+    connection: KiroConnectionOptions,
+    caller: AbortSignal,
+    force: boolean,
+    accountId?: string,
+  ): Promise<KiroUsage> {
+    const signal = AbortSignal.any([caller, this.generation.signal])
     signal.throwIfAborted()
-    if (epoch !== this.epoch) throw new LlmError('Kiro account changed during usage refresh', 'ABORTED')
-    const key = this.key(connection, token)
-    const cached = this.cache.get(key)
-    if (!force && cached !== undefined && cached.expiresAt > Date.now()) return cached.usage
+    const token = accountId === undefined
+      ? await this.options.resolveToken(connection, signal)
+      : await this.options.resolveAccountToken?.(connection, signal, accountId)
+    signal.throwIfAborted()
+    if (token === undefined) throw new LlmError('Kiro managed account lookup is unavailable', 'MISSING_CREDENTIAL')
+    if (accountId !== undefined && token.accountId !== accountId) {
+      throw new LlmError('Kiro credential does not match the requested account', 'INVALID_CREDENTIAL')
+    }
 
     const region = connection.region ?? token.region
     const profileArn = connection.profileArn ?? token.profileArn
+    const scope = accountId === undefined ? 'default' : 'account'
+    const key = JSON.stringify([scope, token.accountId, region, profileArn, connection.proxyUrl])
+    if (scope === 'default') this.lastDefault = { key, region, profileArn, proxyUrl: connection.proxyUrl }
+    const cached = this.cache.get(key)
+    if (!force && cached !== undefined && cached.expiresAt > Date.now()) return cached.usage
+
     const codeWhispererQuery = new URLSearchParams({
       isEmailRequired: 'true',
       origin: 'AI_EDITOR',
@@ -328,7 +367,6 @@ export class KiroUsageService {
     for (const attempt of attempts) {
       try {
         const response = await attempt()
-        if (epoch !== this.epoch) throw new LlmError('Kiro account changed during usage refresh', 'ABORTED')
         signal.throwIfAborted()
         lastStatus = response.status
         if (response.status !== 200) continue
@@ -336,7 +374,7 @@ export class KiroUsageService {
         this.cache.set(key, { expiresAt: Date.now() + this.cacheTtlMs, usage })
         return usage
       } catch (error: unknown) {
-        if (signal.aborted || epoch !== this.epoch) throw error
+        signal.throwIfAborted()
         lastError = error
       }
     }

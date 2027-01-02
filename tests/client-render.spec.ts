@@ -155,9 +155,11 @@ describe('the shipped settings page and composer chip', () => {
     options: {
       stats?: (path: string) => unknown
       saveModels?: (path: string, body: any) => unknown
+      accountAction?: (path: string, body: any) => unknown
       statsProps?: { sessionTitles?: ReadonlyMap<string, string>; openSession?: (id: string) => void; currentSessionId?: string }
       locale?: string
       enabled?: boolean
+      alertStorage?: { getItem: (key: string) => string | null; setItem: (key: string, value: string) => void }
       observer?: unknown
       catalog?: Record<string, unknown>
       open?: (id: string) => void
@@ -187,7 +189,7 @@ describe('the shipped settings page and composer chip', () => {
     const win: any = {
       __ModuleLoader__: { load: (definition: unknown) => { registration = definition } },
       IntersectionObserver: options.observer,
-      localStorage: { getItem: () => String(options.enabled !== false) },
+      localStorage: options.alertStorage ?? { getItem: () => String(options.enabled !== false) },
       setInterval: () => 0,
       clearInterval: () => undefined,
       setTimeout: (callback: () => void) => { callback(); return 0 },
@@ -223,7 +225,9 @@ describe('the shipped settings page and composer chip', () => {
             ? await options.stats?.(path)
             : options.saveModels && path.startsWith('/models')
               ? options.saveModels(path, calls.at(-1)?.body)
-              : payload
+              : options.accountAction && path.startsWith('/accounts/')
+                ? await options.accountAction(path, calls.at(-1)?.body)
+                : payload
       if (value === undefined) {
         return { ok: false, status: 500, json: async () => ({ ok: false, error: 'no ' + path }) }
       }
@@ -323,6 +327,79 @@ describe('the shipped settings page and composer chip', () => {
     expect(textOf(tree)).toContain('Sign out all')
   })
 
+  const accountRows = [
+    { id: 'one', label: 'Work', active: true, state: 'ready', credentialRevision: 1 },
+    { id: 'two', label: 'Personal', active: false, state: 'ready', credentialRevision: 1 },
+  ]
+
+  it('edits a managed account label with its original revision and rejects whitespace', async () => {
+    const view = await renderPage(statusPayload(accountRows, 'one'), usagePayload(62), 'settings', undefined, undefined, undefined, {
+      locale: 'zh-CN', accountAction: (_, body) => statusPayload(accountRows.map(row =>
+        row.id === body.accountId ? { ...row, label: body.label } : row), 'one'),
+    })
+    findButton(view.tree!, '改备注')!.props['onClick']()
+    setFilter(view.rerender(), '账号备注', '    ')
+    expect(findButton(view.rerender()!, '保存')?.props['disabled']).toBe(true)
+    setFilter(view.rerender(), '账号备注', ' 主账号 ')
+    await findAll(view.rerender()).find(el => hasClass(el, 'dshk-rename'))!.props['onSubmit']({ preventDefault: vi.fn() })
+    expect(view.calls.filter(call => call.path.startsWith('/accounts/'))).toEqual([
+      { path: '/accounts/rename', method: 'POST', body: { accountId: 'one', label: '主账号', revision: 3 } },
+    ])
+    expect(textOf(view.rerender())).toContain('主账号')
+    expect(textOf(view.rerender())).toContain('备注已保存')
+  })
+
+  it('loads inactive balances on demand, preserves the last reading on failure and never activates', async () => {
+    const view = await renderPage(statusPayload(accountRows, 'one'), usagePayload(62), 'settings', undefined, undefined, undefined, {
+      accountAction: (_, body) => body.force ? undefined : {
+        accountId: body.accountId, revision: 3, usage: { ...usagePayload(12), plan: 'Personal Plan' },
+      },
+    })
+    expect(view.calls.some(call => call.path.startsWith('/accounts/'))).toBe(false)
+    await findButton(view.tree!, 'Check balance')!.props['onClick']()
+    const rows = findAll(view.rerender()).filter(el => hasClass(el, 'dshk-account'))
+    expect(textOf(rows[0])).toContain('KIRO PRO+')
+    expect(textOf(rows[0])).not.toContain('Personal Plan')
+    expect(textOf(rows[1])).toContain('Personal Plan')
+    expect(textOf(rows[1])).toContain('61.3 left')
+    expect(textOf(rows[1])).toContain('Resets')
+    await findButton(view.rerender()!, 'Refresh balance')!.props['onClick']()
+    expect(textOf(view.rerender())).toContain('Could not read this balance')
+    expect(textOf(view.rerender())).toContain('Personal Plan')
+    findButton(view.rerender()!, 'Hide balance')!.props['onClick']()
+    expect(textOf(view.rerender())).not.toContain('Personal Plan')
+    expect(view.calls.filter(call => call.path.startsWith('/accounts/'))).toEqual([false, true].map(force => ({
+      path: '/accounts/usage', method: 'POST', body: { accountId: 'two', force },
+    })))
+  })
+
+  it('refuses to show the wrong account and does not create managed controls for IDE sign-in', async () => {
+    const view = await renderPage(statusPayload(accountRows, 'one'), usagePayload(62), 'settings', undefined, undefined, undefined, {
+      accountAction: () => ({ accountId: 'one', usage: { ...usagePayload(9), plan: 'WRONG' } }),
+    })
+    await findButton(view.tree!, 'Check balance')!.props['onClick']()
+    expect(textOf(view.rerender())).not.toContain('WRONG')
+    expect(textOf(view.rerender())).toContain('Could not read this balance')
+    const ide = await renderPage({ ...statusPayload([], null), authenticated: true, credentialSource: 'kiro' }, usagePayload(50))
+    expect(textOf(ide.tree)).toContain('KIRO PRO+')
+    expect(findButton(ide.tree!, 'Rename')).toBeUndefined()
+    expect(findButton(ide.tree!, 'Check balance')).toBeUndefined()
+  })
+
+  it('re-reads usage once on switching accounts even with identical expiration and method', async () => {
+    const view = await renderPage(statusPayload(accountRows, 'one'), usagePayload(62), 'settings', undefined, undefined, undefined, {
+      accountAction: () => statusPayload(accountRows.map(row => ({ ...row, active: !row.active })), 'two'),
+    })
+    expect(view.calls.filter(call => call.path === '/usage')).toHaveLength(1)
+    await findButton(view.tree!, 'Use')!.props['onClick']()
+    expect(textOf(view.rerender())).not.toContain('KIRO PRO+')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    const rows = findAll(view.rerender()).filter(el => hasClass(el, 'dshk-account'))
+    expect(textOf(rows[0])).not.toContain('KIRO PRO+')
+    expect(textOf(rows[1])).toContain('KIRO PRO+')
+    expect(view.calls.filter(call => call.path === '/usage')).toHaveLength(2)
+  })
+
   it('switches accounts through the account API when Use is pressed', async () => {
     const { tree, calls } = await renderPage(statusPayload([
       {
@@ -395,6 +472,48 @@ describe('the shipped settings page and composer chip', () => {
       }],
     }
   }
+
+  it('persists valid local thresholds for IDE settings and chip, including the off switch', async () => {
+    const cache = new Map<string, string>()
+    const alertStorage = { getItem: (key: string) => cache.get(key) ?? null,
+      setItem: (key: string, value: string) => { cache.set(key, value) } }
+    const ide = { ...statusPayload([], null), authenticated: true, credentialSource: 'kiro' }
+    const render = (only: 'settings' | 'quota') => renderPage(ide, usagePayload(28), only, undefined, undefined, undefined, { alertStorage })
+    const view = await render('settings')
+    setFilter(view.tree, 'Low (%)', '4')
+    expect(findButton(view.rerender()!, 'Save')?.props['disabled']).toBe(true)
+    expect(cache.size).toBe(0)
+    setFilter(view.rerender(), 'Low (%)', '40')
+    setFilter(view.rerender(), 'Critical (%)', '30')
+    findButton(view.rerender()!, 'Save')!.props['onClick']()
+    expect(textOf(view.rerender())).toContain('Below 30%')
+    expect(cache.size).toBe(1)
+    expect(hasClass((await render('quota')).tree!, 'dshk-quota-critical')).toBe(true)
+    const again = await render('settings')
+    const section = findAll(again.tree).find(el => hasClass(el, 'dshk-alerts'))
+    findAll(section).find(el => el.props['type'] === 'checkbox')!.props['onChange']({ target: { checked: false } })
+    const muted = (await render('quota')).tree!
+    expect(textOf(muted)).toBe('28% left')
+    expect(hasClass(muted, 'dshk-quota-critical')).toBe(false)
+  })
+
+  it('does not mislabel expiring bonuses as renewable quota', async () => {
+    const balance = usagePayload(20, { kind: 'bonus', resetAt: '2026-10-31T00:00:00Z' })
+    const view = await renderPage(statusPayload([], null), balance, 'quota')
+    expect(view.tree?.props['title']).toContain('Expires')
+    expect(hasClass(view.tree!, 'dshk-quota-low')).toBe(false)
+  })
+
+  it('unlocks editing if the account being renamed disappears', async () => {
+    const view = await renderPage(statusPayload(accountRows, 'one'), usagePayload(62), 'settings', undefined, undefined, undefined, {
+      accountAction: () => statusPayload([accountRows[0]], 'one'),
+    })
+    const second = findAll(view.tree).filter(el => hasClass(el, 'dshk-account'))[1]!
+    findButton(second, 'Rename')!.props['onClick']()
+    await findButton(second, 'Remove')!.props['onClick']()
+    view.rerender()
+    expect(findButton(view.rerender()!, 'Rename')?.props['disabled']).toBe(false)
+  })
 
   it('shows the tightest quota beside the composer', async () => {
     const { tree, calls } = await renderPage(statusPayload([], null), usagePayload(3.1), 'quota')
